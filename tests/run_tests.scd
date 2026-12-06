@@ -1,0 +1,179 @@
+/*
+Regression tests for ehu. Run them with tests/run_tests.sh (headless) or open this file in the IDE and evaluate it.
+Each test checks a bug that has been fixed. The audio tests boot the default server; Feedback1 is
+started with vol 0 so it should not make noise.
+*/
+(
+var pass = 0, fail = 0, s = Server.default;
+var check = {|name, cond|
+	if (cond == true, {
+		pass = pass + 1; ("PASS " ++ name).postln
+	}, {
+		fail = fail + 1; ("FAIL " ++ name ++ "  (got: " ++ cond ++ ")").postln
+	})
+};
+var noError = {|name, func| // the function must run without throwing
+	var ok = try { func.value; true } {|e| e.errorString };
+	check.(name, ok);
+};
+// returns the defNames of the synths in the default group, in node order
+var synthsInOrder = {
+	var c = Condition.new, names = List.new;
+	OSCFunc({|msg|
+		var i = 4; // [ /g_queryTree.reply, flag, nodeID, numChildren, ...children ]
+		while { i < msg.size } {
+			if (msg[i+1] == -1, { names.add(msg[i+2]); i = i + 3 }, { i = i + 2 });
+		};
+		c.unhang
+	}, '/g_queryTree.reply').oneShot;
+	s.sendMsg("/g_queryTree", 1, 0);
+	c.hang;
+	names
+};
+var getArg = {|synth, name|
+	var c = Condition.new, val;
+	synth.get(name, {|v| val = v; c.unhang });
+	c.hang;
+	val
+};
+var closeAll = { Window.allWindows.copy.do(_.close); 0.3.wait };
+
+Routine {
+	var a, b, c, f, g, n, p, q, x, before, names;
+
+	"\n======== GUI tests (no server) ========".postln;
+
+	// AutoGUI.reset used to call controlSpec on the play buttons
+	a = TremoloGUI.new(preset:nil);
+	x = AutoGUI.new(a, nil, nil);
+	noError.("AutoGUI.reset does not crash", { x.reset });
+	// random ranges: max was min + rrand(min, top), so it went over the top and got clipped there most of the time
+	check.("AutoGUI random ranges: max is not stuck at the top", 200.collect{
+		var r;
+		x.randsliders;
+		r = x.controls.values.detect(_.isKindOf(EZRanger));
+		r.value[1] >= r.controlSpec.clipHi
+	}.count(_ == true) < 20);
+	x.close;
+	check.("AutoGUI removes itself from ~ehuws when closed", ~ehuws.includes(x).not);
+	closeAll.();
+
+	// ChordGUI showed C instead of B in the 5th string
+	c = ChordGUI.new(nil, nil, [40,45,50,55,59,64]);
+	check.("ChordGUI shows standard tuning as E A D G B E",
+		6.collect{|i| c.controls[(i+1).asString++"_note"].item.asString } == ["E","A","D","G","B","E"]);
+	check.("ChordGUI.notes gives back the chord it was given", c.notes == [40,45,50,55,59,64]);
+	closeAll.();
+
+	// GNeck did not open with stock SC (asSortedArgsArray) and labelled the B string as C
+	noError.("GNeck opens", { g = GNeckGUI.new(nil, nil) });
+	check.("GNeck: B string, fret 1 is C", g.instVarAt(\buttons)[4][0].states[0][0].asString == "C");
+	g.controls[\chord].valueAction = g.controls[\chord].items.collect(_.key).indexOf(\EM);
+	check.("GNeck: choosing EM gives the EM chord", g.chord == (GuitarChords.chords[\EM] + 40));
+	closeAll.();
+
+	// Feedback1.gneck / .ch passed the arguments in the wrong order
+	f = Feedback1.new(preset:nil);
+	noError.("Feedback1.ch opens a ChordGUI connected to the feedback unit", { f.ch(nil) });
+	check.("ChordGUI.main is the feedback unit", f.instVarAt(\utils).last.instVarAt(\main) === f);
+	noError.("Feedback1.gneck opens a GNeck connected to the feedback unit", { f.gneck(nil) });
+	check.("GNeck.main is the feedback unit", f.instVarAt(\utils).last.instVarAt(\main) === f);
+	f.controls[\deltime].valueAction = 0;
+	check.("Feedback1 deltime cannot go below 10 (1/0 and max delay)", f.controls[\deltime].value >= 10);
+	f.controls[\notch].valueAction = 1; // synth is not running
+	check.("Feedback1 notch with the unit OFF does nothing", f.controls[\notch].value == 0);
+
+	// the 'p' buttons called ParamWinGUI, which does not exist
+	before = Window.allWindows.size;
+	a = NormalizerGUI.new(preset:nil);
+	before = Window.allWindows.size;
+	noError.("'p' button opens the parameter window", {
+		a.w.view.children.detect{|v| v.isKindOf(Button) and: { v.states[0][0] == "p" } }.doAction
+	});
+	check.("'p' button opened a window", Window.allWindows.size == (before + 1));
+	closeAll.();
+
+	"\n======== audio tests ========".postln;
+	s.bootSync;
+	if (s.serverRunning.not, {
+		"Server did not boot: skipping audio tests".postln;
+	}, {
+		~ehu_effects = List.new;
+
+		// turning ON used to start the synth with the SynthDef defaults, not with the GUI values
+		a = TremoloGUI.new(preset:nil);
+		a.controls[\in].valueAction = 5;
+		a.controls[\tremolo].valueAction = 7;
+		a.controls[\on].valueAction = 1;
+		1.wait;
+		check.("ON sends the GUI 'in' to the synth", getArg.(a.synth, \in) == 5);
+		check.("ON sends the GUI slider values to the synth", getArg.(a.synth, \freq) == 7);
+		a.close; 0.3.wait;
+
+		// '>' used to send the effect to the end of the chain
+		~ehu_effects = List.new;
+		a = FreqShiftGUI.new(preset:nil); b = DelayGUI.new(preset:nil); c = PitchShiftGUI.new(preset:nil);
+		[a, b, c].do{|e| e.controls[\on].valueAction = 1; 0.5.wait };
+		1.wait;
+		a.controls[\down].valueAction = 1; 0.5.wait;
+		check.("'>' moves the effect one step down", ~ehu_effects.collect(_.class).asArray == [DelayGUI, FreqShiftGUI, PitchShiftGUI]);
+		check.("'>' moves the synth one step down in the server", synthsInOrder.().asArray == [\delay, \fshift, \pshift]);
+		c.controls[\up].valueAction = 1; 0.5.wait;
+		check.("'<' moves the effect one step up", ~ehu_effects.collect(_.class).asArray == [DelayGUI, PitchShiftGUI, FreqShiftGUI]);
+		check.("'<' moves the synth one step up in the server", synthsInOrder.().asArray == [\delay, \pshift, \fshift]);
+		[a, b, c].do(_.close); 0.5.wait;
+
+		// AutoNotch called Server.sync inside a defer (error) and created a synth nobody could turn off
+		noError.("AutoNotchGUI opens", { n = AutoNotchGUI.new(preset:nil) });
+		1.5.wait;
+		check.("AutoNotch: no synth until ON", synthsInOrder.().includes(\autonotch).not);
+		n.controls[\on].valueAction = 1; 1.5.wait;
+		check.("AutoNotch: one synth after ON", synthsInOrder.().count(_ == \autonotch) == 1);
+		n.controls[\on].valueAction = 0; 0.5.wait;
+		check.("AutoNotch: no synth after OFF", synthsInOrder.().includes(\autonotch).not);
+		n.close; 0.3.wait;
+
+		// Feedback1 sends the GUI state when turned on (updateall used \damp instead of \damping)
+		f = Feedback1.new(preset:nil);
+		f.controls[\vol].value = 0; // silence
+		f.controls[\damp].value = 3000;
+		f.controls[\on].valueAction = 1; 1.5.wait;
+		check.("Feedback1 ON sends damp to the synth", getArg.(f.synth, \damping) == 3000);
+		check.("Feedback1 ON sends vol to the synth", getArg.(f.synth, \vol) == 0);
+		f.controls[\notch].valueAction = 1; 1.wait;
+		check.("Feedback1 notch starts an autonotch synth", synthsInOrder.().includes(\autonotch));
+		f.close; 0.5.wait;
+
+		// Pads used OSCdef.freeAll when closed and shared OSCdef names between windows
+		x = PathName.tmp +/+ "ehu_tests";
+		File.mkdir(x);
+		2.do{|i|
+			var buf = Buffer.alloc(s, 4800, 2);
+			s.sync;
+			buf.write(x +/+ "s"++i++".wav", "wav", "float");
+			s.sync;
+			buf.free;
+		};
+		OSCdef(\ehutest_foreign, {}, '/ehutest');
+		p = Pads.new(x +/+ "*.wav", midif:0, loop:1); // loop, so the pads keep playing
+		q = Pads.new(x +/+ "*.wav", midif:0, loop:1);
+		3.wait;
+		check.("two Pads windows use different OSCdef names", p.oscKey(\loop, 0) != q.oscKey(\loop, 0));
+		p.play(0); q.play(0); 1.wait;
+		check.("both Pads have their own OSCdef", OSCdef.all[p.oscKey(\pos, 0)].notNil and: { OSCdef.all[q.oscKey(\pos, 0)].notNil });
+		p.instVarAt(\w).close; 0.5.wait;
+		check.("closing Pads keeps other OSCdefs", OSCdef.all[\ehutest_foreign].notNil);
+		check.("closing Pads keeps the other Pads' OSCdefs", OSCdef.all[q.oscKey(\pos, 0)].notNil);
+		check.("closing Pads frees its own OSCdefs", OSCdef.all[p.oscKey(\pos, 0)].isNil);
+		q.instVarAt(\w).close; 0.5.wait;
+		OSCdef(\ehutest_foreign).free;
+	});
+
+	closeAll.();
+	("\n======== " ++ pass ++ " passed, " ++ fail ++ " failed ========").postln;
+	if ("EHU_TEST_EXIT".getenv.notNil, { // set by run_tests.sh
+		0.5.wait;
+		if (fail > 0, { 1.exit }, { 0.exit });
+	});
+}.play(AppClock);
+)
