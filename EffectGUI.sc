@@ -176,6 +176,15 @@ SimpleButton {
 EffectGUI : BaseGUI {
 	var <synth, midisetup, synthdef, utils, in=0, out=0;
 
+	// Use it instead of Out.ar at the end of an effect's SynthDef. sig is the output of the effect, already mixed
+	// with the dry signal, and dry is what the effect read from 'in'.
+	// If in and out are the same bus the effect replaces what was there. Out.ar alone would add sig to the
+	// dry signal that is already in the bus, so the dry signal would be there twice (+6dB with each effect).
+	// If they are different buses sig is added to whatever other synths write to 'out', as Out.ar does.
+	*busOut {|in, out, sig, dry|
+		^Out.ar(out, sig - (dry * BinaryOpUGen('==', in, out)))
+	}
+
 	/*		*new {|exepath=""|
 	^super.new.init(exepath);
 	}*/

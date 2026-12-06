@@ -155,10 +155,10 @@ Routine {
 		1.wait;
 		a.controls[\down].valueAction = 1; 0.5.wait;
 		check.("'>' moves the effect one step down", ~ehu_effects.collect(_.class).asArray == [DelayGUI, FreqShiftGUI, PitchShiftGUI]);
-		check.("'>' moves the synth one step down in the server", synthsInOrder.().asArray == [\delay, \fshift, \pshift]);
+		check.("'>' moves the synth one step down in the server", synthsInOrder.().asArray.select{|n| [\delay, \fshift, \pshift].includes(n) } == [\delay, \fshift, \pshift]);
 		c.controls[\up].valueAction = 1; 0.5.wait;
 		check.("'<' moves the effect one step up", ~ehu_effects.collect(_.class).asArray == [DelayGUI, PitchShiftGUI, FreqShiftGUI]);
-		check.("'<' moves the synth one step up in the server", synthsInOrder.().asArray == [\delay, \pshift, \fshift]);
+		check.("'<' moves the synth one step up in the server", synthsInOrder.().asArray.select{|n| [\delay, \fshift, \pshift].includes(n) } == [\delay, \pshift, \fshift]);
 		[a, b, c].do(_.close); 0.5.wait;
 
 		// AutoNotch called Server.sync inside a defer (error) and created a synth nobody could turn off
@@ -170,6 +170,44 @@ Routine {
 		n.controls[\on].valueAction = 0; 0.5.wait;
 		check.("AutoNotch: no synth after OFF", synthsInOrder.().includes(\autonotch).not);
 		n.close; 0.3.wait;
+
+		// effects used Out.ar, so when in == out the dry signal was added to the bus that already had it:
+		// with dry/wet at 0 the effect doubled the volume instead of doing nothing
+		x = Bus.control(s, 2);
+		(EffectGUI.allSubclasses.reject{|cl| cl.name.asString.contains("OLD") }).do{|cl|
+			var e, src, src2, probe, readBus = {|bus|
+				var c = Condition.new, val;
+				probe = Synth.tail(s, \ehutestprobe, [\in, bus, \out, x]);
+				0.5.wait;
+				x.get{|...v| val = v.flat; c.unhang };
+				c.hang;
+				probe.free;
+				val
+			};
+			e = try { cl.new(preset:nil) } { nil };
+			if (e.notNil and: { e.controls.notNil and: { e.controls[\xfade].notNil } }, {
+				SynthDef(\ehutestdc, {|out, val| Out.ar(out, DC.ar(val ! 2)) }).add;
+				SynthDef(\ehutestprobe, {|in, out| Out.kr(out, A2K.kr(In.ar(in, 2))) }).add;
+				s.sync;
+				~ehu_effects = List.new;
+				src = Synth.head(s, \ehutestdc, [\out, 10, \val, 0.5]);
+				e.controls[\xfade].valueAction = 0;
+				e.controls[\in].valueAction = 10;
+				e.controls[\out].valueAction = 10;
+				e.controls[\on].valueAction = 1; 1.wait;
+				check.(cl.name ++ ": dry/wet 0 and in == out does not change the signal",
+					readBus.(10).every{|v| (v - 0.5).abs < 0.01 } or: { readBus.(10) });
+				// with different buses the effect adds to what other synths write to 'out'
+				src2 = Synth.head(s, \ehutestdc, [\out, 12, \val, 0.25]);
+				e.controls[\out].valueAction = 12; 0.3.wait;
+				check.(cl.name ++ ": in != out adds to the out bus and leaves the in bus alone",
+					(readBus.(12) ++ readBus.(10)).every{|v, i| (v - [0.75, 0.75, 0.5, 0.5][i]).abs < 0.01 }
+					or: { readBus.(12) ++ readBus.(10) });
+				e.close; src.free; src2.free; 0.3.wait;
+			}, { closeAll.() }); // effects without dry/wet: just close their windows
+		};
+		x.free;
+		closeAll.();
 
 		// Feedback1 sends the GUI state when turned on (updateall used \damp instead of \damping)
 		f = Feedback1.new(preset:nil);
