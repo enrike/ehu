@@ -108,7 +108,7 @@ BaseGUI {
 
 	close {
 		~ehuws.remove(this);
-		w.close;
+		w !? { w.close }; // some windows are made after the server boots: close may come before
 	}
 
 	open {
@@ -174,7 +174,7 @@ SimpleButton {
 
 
 EffectGUI : BaseGUI {
-	var <synth, midisetup, synthdef, utils, in=0, out=0;
+	var <synth, midisetup, synthdef, utils, in=0, out=0, closed=false;
 
 	// Use it instead of Out.ar at the end of an effect's SynthDef. sig is the output of the effect, already mixed
 	// with the dry signal, and dry is what the effect read from 'in'.
@@ -202,6 +202,7 @@ EffectGUI : BaseGUI {
 		("freeing"+synth).postln;
 		try { synth.free; }{|er| ["freeing synth", er].postln};
 		synth = nil; // close can be called twice (by us and by the window's onClose)
+		closed = true; // a synth that audio is still starting is freed as soon as it exists
 		EhuMIDI.release(this); // otherwise the MIDIdefs keep calling the controls of a closed window
 		super.close;
 		utils.do{|ut|
@@ -320,12 +321,18 @@ EffectGUI : BaseGUI {
 				synth.free;
 				synthdef.load;
 				Server.default.sync;
-				Server.default.bind {
-					synth = Synth.tail(Server.default, synthdef.name, argarr);
-				};
-				Server.default.sync;
-				{ this.updateSynth }.defer; // otherwise the synth runs with the SynthDef defaults, not with what the GUI shows
-				("run"+synth.defName+"synth").postln;
+				if (closed.not, {
+					Server.default.bind {
+						synth = Synth.tail(Server.default, synthdef.name, argarr);
+					};
+					Server.default.sync;
+				});
+				if (closed, { // the window was closed while the synth was starting
+					synth.free; synth = nil;
+				}, {
+					{ this.updateSynth }.defer; // otherwise the synth runs with the SynthDef defaults, not with what the GUI shows
+					("run"+synth.defName+"synth").postln;
+				});
 			}{|er| ["error starting audio", er].postln};
 		}
 	}

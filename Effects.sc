@@ -856,9 +856,11 @@ AutoMultiNotchGUI : EffectGUI {
 			dry = In.ar(in, 2);
 			sig = dry;
 
-			nodes.do{|i|
+			// nodes.do ran only once (nodes is a control, not a number), so there was always one notch.
+			// Build the 8 the slider allows and turn off (0 dB) the ones over nodes
+			8.do{|i|
 				# freq, has_freq = Pitch.kr( Mix.new(sig), ampThreshold: 0.02, median: 7); // get the main resonant frequency
-				sig = BPeakEQ.ar(sig, freq: freq.lag(lag), rq: rq.lag(lag), db: db.lag(lag));
+				sig = BPeakEQ.ar(sig, freq: freq.lag(lag), rq: rq.lag(lag), db: (db * (nodes > i)).lag(lag));
 			};
 
 			env = EnvGen.kr(Env.asr(0.05, 1, 0.05), 1, doneAction: 2);
@@ -932,8 +934,10 @@ AutoMultiNotchGUI : EffectGUI {
 				synth = Synth.tail(Server.default, synthdef.name, [\uid, uid]);
 			};
 			Server.default.sync;
-			{ this.updateSynth }.defer;
-			("run"+synth.defName+"synth").postln;
+			if (closed, { synth.free; synth = nil }, { // the window was closed while the synth was starting
+				{ this.updateSynth }.defer;
+				("run"+synth.defName+"synth").postln;
+			});
 		};
 	}
 
@@ -1034,8 +1038,10 @@ AutoNotchGUI : EffectGUI {
 				synth = Synth.tail(Server.default, synthdef.name, [\uid, uid]);
 			};
 			Server.default.sync;
-			{ this.updateSynth }.defer;
-			("run"+synth.defName+"synth").postln;
+			if (closed, { synth.free; synth = nil }, { // the window was closed while the synth was starting
+				{ this.updateSynth }.defer;
+				("run"+synth.defName+"synth").postln;
+			});
 		};
 	}
 
@@ -1930,9 +1936,33 @@ GVerbGUI : EffectGUI {
 }
 
 PitchCorrection : EffectGUI {
+	classvar <maxDegrees = 12; // size of the degrees array in the SynthDef. Shorter scales are padded
 	var button;
 	*new {|exepath, preset=\default, autopreset|
 		^super.new.init(exepath, preset, autopreset);
+	}
+
+	// the note of the scale that is closest to note (a midinote, with cents), in any octave.
+	// Works with numbers and with UGens: it does not use if or Select.
+	*nearestNote {|note, degrees|
+		var octave = (note / 12).floor;
+		var degree = note - (octave * 12); // 0 to 12, with cents
+		var target = degrees[0], dist = (degree - target).abs;
+		(degrees ++ (degrees + 12) ++ (degrees - 12)).do{|cand| // the closest note may be in the next or previous octave
+			var d = (degree - cand).abs;
+			var closer = (dist - d).sign.max(0); // 1 if cand is closer
+			target = target + ((cand - target) * closer);
+			dist = dist.min(d);
+		};
+		^(octave * 12) + target
+	}
+
+	// the text in the field as an array of maxDegrees numbers, or nil if it is not a list of numbers
+	*parseDegrees {|string|
+		var deg = string.asString.tr($[, $ ).tr($], $ ).tr($,, $ ).split($ ).reject(_.isEmpty);
+		if (deg.isEmpty or: { deg.size > maxDegrees } or: { deg.every{|t| "^-?[0-9]+(\\.[0-9]+)?$".matchRegexp(t) }.not }, { ^nil });
+		deg = deg.collect(_.asFloat);
+		^deg ++ (deg[0] ! (maxDegrees - deg.size)) // repeating a degree does not change which one is the closest
 	}
 
 	init {|exepath, preset, autopreset|
@@ -1940,24 +1970,14 @@ PitchCorrection : EffectGUI {
 
 		// adapted from greyk47
 		// @ https://www.reddit.com/r/supercollider/comments/c9wv9k/vocoders_and_autotune_devices_in_supercollider/
-		synthdef = SynthDef(\correct, {|in=0, out=0, xfade=0, degrees= #[ 0, 2, 3, 5, 7, 8, 10 ]|
-			var freq, has_freq, tunedfreq=1;
+		synthdef = SynthDef(\correct, {|in=0, out=0, xfade=0|
+			var degrees = \degrees.kr(PitchCorrection.parseDegrees(Scale.major.degrees.asString));
+			var freq, has_freq, pitch_ratio;
 			var bus_signal, in_signal;
-			var scale = degrees;
-			var scale_length = scale.size;
-			var notes_in_octave = 12;
-			var analyzed_midinote, analyzed_octave, analyzed_degree, scale_degree_index, scale_degree, correct_note, pitch_ratio;
 
 			in_signal = In.ar(in, 2);
 			#freq, has_freq = Pitch.kr(Mix(in_signal));
-
-			analyzed_midinote = freq.cpsmidi.round;
-			analyzed_octave = (analyzed_midinote / notes_in_octave).floor;
-			analyzed_degree = analyzed_midinote % notes_in_octave;
-			scale_degree_index = ((analyzed_degree / notes_in_octave) * scale_length).round;
-			scale_degree = Select.kr(scale_degree_index, scale);
-			correct_note = (analyzed_octave * notes_in_octave) + scale_degree;
-			pitch_ratio = correct_note.midicps / freq;
+			pitch_ratio = PitchCorrection.nearestNote(freq.cpsmidi, degrees).midicps / freq;
 
 			bus_signal = PitchShift.ar(in_signal,
 				windowSize: 0.2,
@@ -1969,18 +1989,34 @@ PitchCorrection : EffectGUI {
 			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		}).add;
 
-		super.gui("Pitch Correction", Rect(310,0, 310, 50));
+		super.gui("Pitch Correction", Rect(310,0, 430, 75));
+
+		controls[\xfade] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"dry/wet",  // label
+			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
+			{ |ez| synth.set(\xfade, ez.value) } // action
+		).valueAction_(1); // there was no slider and the SynthDef default (0) only let the dry signal through
+		controls[\xfade].numberView.maxDecimals = 3 ;
+		this.pbut(\xfade);
 
 		controls[\auto].visible(false); //quick hack. it should be visible = true
 		controls[\midi].visible(false);
 
-
 		controls[\degrees] = TextField(w, 200@20)
 		.string_(Scale.major.degrees.asString)
 		.action_({|field|
-			field.value.compile.value.class.postln;
-			synth.set(\degrees, field.value.compile.value)
+			if (this.class.parseDegrees(field.value).isNil, {
+				("PitchCorrection: the scale must be a list of up to" + maxDegrees + "numbers, like [0, 2, 4, 5, 7, 9, 11]").postln;
+			}, {
+				synth.set(\degrees, this.class.parseDegrees(field.value))
+			})
 		})
+	}
+
+	prUpdateSynth { // when turned ON, send also the scale in the text field
+		super.prUpdateSynth;
+		this.class.parseDegrees(controls[\degrees].value) !? {|deg| synth.set(\degrees, deg) };
 	}
 }
 
@@ -2966,9 +3002,9 @@ DetectorGUI : EffectGUI {
 		super.init(exepath);
 		//midisetup = [[\freq, 23]];
 
-		synthdef = SynthDef(\ampfollow, {|in=3, out=25|
+		synthdef = SynthDef(\ampfollow, {|in=3, out=25, mute=0|
 			var amp = Amplitude.ar(In.ar(in, 1));
-			Out.ar(out, amp);
+			Out.ar(out, amp * (1 - mute).lag(0.02));
 		}).add;
 
 		super.gui("Amp follower", Rect(310,0, 310, 45));
@@ -2976,10 +3012,10 @@ DetectorGUI : EffectGUI {
 		controls[\onoff] = Button(w, 300@20)
 		.states_([
 			["mute", Color.black, Color.red],
-			["mute", Color.white, Color.black],
+			["muted", Color.white, Color.black],
 		])
 		.action_({ arg bu;
-			synth.set(\ampfollow, bu.value) //  THIS IS WRONG
+			synth.set(\mute, bu.value) // it used to set \ampfollow, which the SynthDef does not have
 		});
 
 		if (preset.isNil.not, { // not loading a preset file by default
@@ -2989,6 +3025,11 @@ DetectorGUI : EffectGUI {
 		if (autopreset.isNil.not, {
 			{ this.auto(autopreset) }.defer(1) // not in a hurry
 		});
+	}
+
+	prUpdateSynth { // when turned ON, send also the mute button
+		super.prUpdateSynth;
+		synth.set(\mute, controls[\onoff].value);
 	}
 
 	go {|flag|
@@ -3149,9 +3190,12 @@ EQGUI : EffectGUI {
 		synthdef = SynthDef(\simpleeq, {|in=0, out=0, hia=1, mia=1, loa=1, xfade= 0|
 			var bus_signal, in_signal;
 			in_signal= In.ar(in, 2) ;
-			bus_signal = HPF.ar(in_signal, 3000, mul:hia);
-			bus_signal = BPF.ar(in_signal, 1000, mul:mia);
-			bus_signal = LPF.ar(in_signal, 70, mul:loa);
+			// low shelf, mid peak and high shelf one after the other. A level of 1 is 0 dB, so with every level
+			// at 1 the signal does not change, and 0 is -40 dB.
+			// The 3 filters used to overwrite each other and only the last one (LPF 70Hz) was heard
+			bus_signal = BLowShelf.ar(in_signal, 200, 1, loa.max(0.01).ampdb);
+			bus_signal = BPeakEQ.ar(bus_signal, 1000, 1, mia.max(0.01).ampdb);
+			bus_signal = BHiShelf.ar(bus_signal, 3000, 1, hia.max(0.01).ampdb);
 
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			EffectGUI.busOut(in, out, bus_signal, in_signal);
