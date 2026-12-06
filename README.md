@@ -27,6 +27,12 @@ There are also tools used to construct the GUIs (EffectsGUI.sc, AutoGUI.sc, Para
 
 
 
+## MIDI
+
+The MIDI mappings are made for a Korg nanoKONTROL2 with its factory settings. Press "midi" in a window to connect it.
+If two windows use the same control (Feedback1 and Pads both use the faders), the control moves the window where you
+pressed "midi" last, never both. Press "midi" again in the other window to get the controls back.
+
 ## Tests
 
 `tests/run_tests.sh` runs `tests/run_tests.scd` without opening windows on screen and exits with an error if any check fails. It needs `sclang`; the audio tests also need `scsynth` and a running audio backend (on a machine without a sound card, `jackd -d dummy &` is enough). The tests can also be run from the IDE by evaluating `tests/run_tests.scd`.

@@ -216,16 +216,7 @@ Pads : BaseGUI { // NEW
 				// free synths and only this window's OSCdefs. OSCdef.freeAll would kill those of every other window
 				synths.size.do{|i| this.clean(i) };
 				buffers.collect(_.free);
-				// 41 stop 42 play
-				MIDIdef((\playall++id).asSymbol).free;
-				MIDIdef((\stopall++id).asSymbol).free;
-				nk2.do{|value, i |
-					MIDIdef((\vol++value++id).asSymbol).free;
-					MIDIdef((\knob++(16+value)++id).asSymbol).free;
-					MIDIdef((\s++(32+value)++id).asSymbol).free;
-					MIDIdef((\m++(48+value)++id).asSymbol).free;
-					MIDIdef((\r++(64+value)++id).asSymbol).free;
-				};
+				EhuMIDI.release(this);
 				~ehu_effects.remove(this);
 				~ehuws.remove(this);
 			};
@@ -237,6 +228,9 @@ Pads : BaseGUI { // NEW
 				out = m.value;
 				synths.collect(_.set(\out, out));
 			}.value_(out); // default to sound in
+
+			// connect the nanoKONTROL again, e.g. after another window took some of its controls
+			controls[\midi] = SimpleButton(w, "midi", { this.midi(nk2, device) });
 
 			w.view.decorator.nextLine;
 
@@ -513,11 +507,8 @@ Pads : BaseGUI { // NEW
 	}
 
 	midi {|nk2, device|
-		//MIDIdef.freeAll;
 		if (MIDIClient.initialized.not, {
-			MIDIClient.init;
-			//MIDIClient.destinations;
-			MIDIIn.connectAll;
+			EhuMIDI.init;
 
 			try {
 				midiout = MIDIOut(1, MIDIClient.destinations[1].uid);
@@ -529,16 +520,14 @@ Pads : BaseGUI { // NEW
 
 		{ // nanokorg MIDI
 			// 41 stop 42 play
-			MIDIdef((\playall++id).asSymbol).free;
-			MIDIdef((\stopall++id).asSymbol).free;
-			MIDIdef.cc((\playall++id).asSymbol, {arg ...args;
+			EhuMIDI.cc(this, \playall, {arg ...args;
 				if (args[0]>0, {// not when release
 					buttons.do{|bu|
 						{ bu.valueAction_( 1 ) }.defer
 					}
 				});
 			}, 41); // general stop button
-			MIDIdef.cc((\stopall++id).asSymbol, {arg ...args;
+			EhuMIDI.cc(this, \stopall, {arg ...args;
 				if (args[0]>0, {// not when release
 					buttons.do{|bu|
 						{ bu.valueAction_( 0 ) }.defer
@@ -550,13 +539,8 @@ Pads : BaseGUI { // NEW
 			nk2.do{|value, i |
 				var lock=0;
 				//[id, i, value, nk2].postln;
-				MIDIdef((\vol++value++id).asSymbol).free;
-				MIDIdef((\knob++(16+value)++id).asSymbol).free;
-				MIDIdef((\s++(32+value)++id).asSymbol).free;
-				MIDIdef((\m++(48+value)++id).asSymbol).free;
-				MIDIdef((\r++(64+value)++id).asSymbol).free;
 				// slider AMP
-				MIDIdef.cc((\vol++value++id).asSymbol, {arg ...args;
+				EhuMIDI.cc(this, \vol++value, {arg ...args;
 					nk2values[i][\amp] = args[0]/127;
 					synths[i].set(\amp, nk2values[i][\amp]);
 					{ asls[i].value = nk2values[i][\amp] }.defer; //just display
@@ -568,7 +552,7 @@ Pads : BaseGUI { // NEW
 					lock=pitchlock
 				});
 				if (lock==0, { // if locked dont bind the controller
-					MIDIdef.cc((\knob++(16+value)++id).asSymbol, {arg ...args;
+					EhuMIDI.cc(this, \knob++value, {arg ...args;
 						nk2values[i][\rate] = args[0].linlin(0,128, 0, 1.25);
 						//nk2values[i][\rate].postln;
 						synths[i].set(\rate, nk2values[i][\rate]);
@@ -576,7 +560,7 @@ Pads : BaseGUI { // NEW
 					}, (16+value)); // 16!!
 				});
 				// S key LOOP?
-				MIDIdef.cc((\s++(32+value)++id).asSymbol, {arg ...args;
+				EhuMIDI.cc(this, \s++value, {arg ...args;
 					if (args[0]>0, { // not when release
 						nk2values[i][\loop] = (nk2values[i][\loop]-1).abs; //
 						synths[i].set(\loop, nk2values[i][\loop]);
@@ -586,7 +570,7 @@ Pads : BaseGUI { // NEW
 					});
 				}, (32+value)); // 32!!
 				// M key reverse?
-				MIDIdef.cc((\m++(48+value)++id).asSymbol, {arg ...args;
+				EhuMIDI.cc(this, \m++value, {arg ...args;
 					if (args[0]>0, { // not when release
 						nk2values[i][\dir] = nk2values[i][\dir].neg;
 						synths[i].set(\dir, nk2values[i][\dir]);
@@ -596,7 +580,7 @@ Pads : BaseGUI { // NEW
 					});
 				}, (48+value)); // 48!!
 				// R key PLAY/PAUSE
-				MIDIdef.cc((\r++(64+value)++id).asSymbol, {arg ...args;
+				EhuMIDI.cc(this, \r++value, {arg ...args;
 					if (args[0]>0, {// not when release
 						//this.ctlmsg(i+32, 127);
 						//["MIDI in", value, id].postln;

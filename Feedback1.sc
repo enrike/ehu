@@ -299,25 +299,21 @@ Feedback1 : EffectGUI {
 
 	midi {
 		super.midi(midisetup);
-		MIDIdef.cc(\scramble, {arg ...args;
+		EhuMIDI.cc(this, \scramble, {arg ...args;
 			if (args[0]==127, {
 				{ this.scramble }.defer;
 			})
 		}, 46); // match cc
 		"MIDI 46 > scramble chord".postln;
 
-		MIDIdef.noteOn(\noteon, {arg ...args; // match any noteOn
+		EhuMIDI.noteOn(this, \noteon, {arg ...args; // match any noteOn
 			var notes = chord - chord[0];
 			this.chord(notes + args[1])
 		});
 	}
 
 	close {
-		// free only our own MIDIdefs. MIDIIn.disconnectAll would leave every other window (Pads...) without MIDI
-		(midisetup[\controls] ++ midisetup[\buttons]).do{|pair| MIDIdef(pair[0]).free };
-		MIDIdef(\scramble).free;
-		MIDIdef(\noteon).free;
-
+		// our MIDIdefs are freed by EffectGUI.close (super.close)
 		"closing down Feedback unit and all opened utils:".postln;
 		utils.postln;
 
