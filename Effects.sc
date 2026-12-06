@@ -141,7 +141,7 @@ GainGUI : EffectGUI {
 			in_signal = In.ar(in, 2);
 			bus_signal = in_signal * gain;
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		});
 
 		super.gui("Gain", 430@70); // init super gui w
@@ -195,8 +195,7 @@ TremoloGUI : EffectGUI {
 			in_signal = In.ar(in, 2);
 			bus_signal = in_signal * SinOsc.ar(freq);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		});
 
 		super.gui("Tremolo", 430@70); // init super gui w
@@ -262,8 +261,7 @@ NormalizerGUI : EffectGUI {
 			in_signal= In.ar(in, 2) ;
 			bus_signal = Normalizer.ar(in_signal, level, 0.01);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		});
 
 		super.gui("Normalizer", Rect(310,320, 430, 70)); // init super gui w
@@ -309,15 +307,11 @@ LimiterGUI : EffectGUI {
 		super.init(exepath);
 
 		synthdef = SynthDef(\lim, {|in=0, out=0, level=0, xfade= 0|
-			/*var sig = In.ar(in, 2) ;
-			sig = Limiter.ar(sig, level.asFloat);
-			XOut.ar(out, xfade, sig);
-			*/
 			var bus_signal, in_signal;
 			in_signal= In.ar(in, 2) ;
 			bus_signal =  Limiter.ar(in_signal, level.asFloat);
 			//bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			ReplaceOut.ar(out, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		});
 
 		super.gui("Limiter", Rect(310,250, 430, 70)); // init super gui w
@@ -562,8 +556,7 @@ SoundGateGUI : EffectGUI {
 			//gainDb = ((amplitudeDb - thresh) * (1 / ratio - 1)).min(0);
 			//bus_signal = (in_signal / gainDb.dbamp) * (makeup+1);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		});
 
 		super.gui("Soundgate", Rect(310,0, 430, 155));
@@ -657,8 +650,7 @@ CompressorGUI : EffectGUI {
 			gainDb = ((amplitudeDb - thresh) * (1 / ratio - 1)).min(0);
 			bus_signal = in_signal * gainDb.dbamp * (makeup+1);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		});
 
 		super.gui("Compressor", Rect(310,0, 430, 155));
@@ -752,8 +744,7 @@ CompanderGUI : EffectGUI {
 			bus_signal = Compander.ar(in_signal, in_signal, thresh, slopeBelow.lag(0.05),
 				slopeAbove.lag(0.05), clampTime.lag(0.05), relaxTime.lag(0.05));
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		});
 
 		super.gui("Compressor_Expander", Rect(310,0, 430, 155));
@@ -861,8 +852,9 @@ AutoMultiNotchGUI : EffectGUI {
 
 	send {
 		synthdef = SynthDef(\automultinotch, {|in=0, out=0, nodes=4, rq=0.2, db= -24, lag=5, uid=666|
-			var freq=1000, has_freq, sig, env;
-			sig = In.ar(in, 2);
+			var freq=1000, has_freq, sig, env, dry;
+			dry = In.ar(in, 2);
+			sig = dry;
 
 			nodes.do{|i|
 				# freq, has_freq = Pitch.kr( Mix.new(sig), ampThreshold: 0.02, median: 7); // get the main resonant frequency
@@ -870,7 +862,7 @@ AutoMultiNotchGUI : EffectGUI {
 			};
 
 			env = EnvGen.kr(Env.asr(0.05, 1, 0.05), 1, doneAction: 2);
-			XOut.ar(out, env, sig);
+			EffectGUI.busOut(in, out, (sig * env) + (dry * (1 - env)), dry);
 		});
 		synthdef.load;
 	}
@@ -963,13 +955,14 @@ AutoNotchGUI : EffectGUI {
 
 	*synthDef { // also used by Feedback1's notch button
 		^SynthDef(\autonotch, {|in=0, out=0, rq=0.2, db= -24, lag=5, uid=666|
-			var freq=1000, has_freq, sig, env;
-			sig = In.ar(in, 2);
+			var freq=1000, has_freq, sig, env, dry;
+			dry = In.ar(in, 2);
+			sig = dry;
 			# freq, has_freq = Pitch.kr( Mix.new(sig), ampThreshold: 0.02, median: 7); // get the main resonant frequency
 			SendReply.kr(Impulse.kr(10), '/pitch', [freq, has_freq], uid);
 			sig = BPeakEQ.ar(sig, freq: freq.lag(lag), rq: rq.lag(lag), db: db.lag(lag));
 			env = EnvGen.kr(Env.asr(0.05, 1, 0.05), 1, doneAction: 2);
-			XOut.ar(out, env, sig);
+			EffectGUI.busOut(in, out, (sig * env) + (dry * (1 - env)), dry);
 		});
 	}
 
@@ -1070,10 +1063,7 @@ FreqShiftGUI : EffectGUI {
 			in_signal = In.ar(in, 2);
 			bus_signal = FreqShift.ar(in_signal, freq, phase);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
-			//ReplaceOut.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal)
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		});
 
 		super.gui("FreqShift", Rect(310,0, 430, 75));
@@ -1133,8 +1123,7 @@ PitchShiftDispersionGUI : EffectGUI {
 			b_signal = PitchShift.ar(in_signal, windowSize: windowSize, pitchRatio: pitchRatio,pitchDispersion: pitchDispersion, timeDispersion: timeDispersion );
 			bus_signal = (bus_signal + a_signal + b_signal) / 3;
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		});
 
 		super.gui("PitchShiftDispersion", Rect(310,0, 430, 150));
@@ -1225,8 +1214,7 @@ PitchShiftGUI : EffectGUI {
 			in_signal = In.ar(in, 2);
 			bus_signal = PitchShift.ar(in_signal, pitchRatio: pitchRatio,pitchDispersion: pitchDispersion, timeDispersion: timeDispersion );
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		});
 
 		super.gui("PitchShift", Rect(310,0, 430, 115));
@@ -1307,8 +1295,7 @@ PitchShiftBrownGUI : EffectGUI {
 			PitchShift.ar(in_signal[2], pitchRatio: LFBrownNoise0.ar(freq, dev).lag) +
 			PitchShift.ar(in_signal[3], pitchRatio: LFBrownNoise0.ar(freq, dev).lag) ;
 			bus_signal = (bus_signal * xfade) + (in_signal[0] * (1 - xfade)); // the dry signal once, not 4 times
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal[0]);
 		});
 
 		super.gui("PitchShiftBrown", Rect(310,0, 430, 100));
@@ -1377,8 +1364,7 @@ ChaosPitchShiftGUI : EffectGUI {
 			in_signal = In.ar(in, 2);
 			bus_signal = PitchShift.ar(in_signal, pitchRatio:HenonN.ar(SampleRate.ir, a, b));
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		}).add;
 
 		super.gui("ChaosPitchShift", Rect(310,0, 430, 100));
@@ -1608,14 +1594,14 @@ GainLimiterGUI : EffectGUI {
 		super.init(exepath);
 
 		synthdef = 	SynthDef(\gain, {|in=0, out=0, gain=1, limit=1, xfade=1|
-			var bus_signal, in_signal;
-			in_signal = In.ar(in, 2) * gain;
+			var bus_signal, in_signal, dry;
+			dry = In.ar(in, 2);
+			in_signal = dry * gain;
 			SendPeakRMS.kr(in_signal, 10, 3, '/gaininlvl'); // to monitor incoming feedback signal
 			bus_signal = Limiter.ar(in_signal, limit);
 			SendPeakRMS.kr(bus_signal, 10, 3, '/gainoutlvl'); // to monitor incoming feedback signal
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, dry);
 		}).add;
 
 		super.gui("Gain_Limiter", 430@70); // init super gui w
@@ -1701,8 +1687,7 @@ DelayGUI : EffectGUI {
 			bus_signal = CombL.ar(in_signal, maxdelaytime: 2.5, delaytime: delt, decaytime: dect);
 			bus_signal = LeakDC.ar(bus_signal); //Large decay times are sensitive to DC bias, so use a LeakDC
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		}).add;
 
 		super.gui("Delay", Rect(310,0, 430, 100));
@@ -1771,8 +1756,7 @@ FreeverbGUI : EffectGUI {
 			in_signal = In.ar(in, 2);
 			bus_signal = FreeVerb2.ar(in_signal[0], in_signal[1], mix, room, damp);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		}).add;
 
 		super.gui("Freeverb", Rect(310,0, 430, 100));
@@ -1833,10 +1817,10 @@ GVerbGUI : EffectGUI {
 		synthdef = SynthDef(\gverb, {|in=0, out=0, roomsize=10, revtime=3, damping=0.5, inputbw=0.5, spread=15, earlyreflevel=0.7, taillevel=0.5, maxroomsize=300 xfade=1|
 			var bus_signal, in_signal;
 			in_signal = In.ar(in, 2);
-			bus_signal = GVerb.ar(in_signal, roomsize, revtime, damping, inputbw, spread, 1, earlyreflevel, taillevel, maxroomsize);
+			// GVerb takes a mono input. With the stereo in_signal it gave 2 stereo outputs, so the dry signal was added twice
+			bus_signal = GVerb.ar(Mix(in_signal), roomsize, revtime, damping, inputbw, spread, 1, earlyreflevel, taillevel, maxroomsize);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		}).add;
 
 		super.gui("GVerb", Rect(310,0, 430, 250));
@@ -1982,8 +1966,7 @@ PitchCorrection : EffectGUI {
 				timeDispersion: 0.05
 			);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			//XOut.ar(out, xfade, bus_signal);
-			Out.ar(out, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		}).add;
 
 		super.gui("Pitch Correction", Rect(310,0, 310, 50));
@@ -2031,8 +2014,7 @@ NoiseRepellentGUI : EffectGUI {
 				invert: invert
 			);
 			//bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			ReplaceOut.ar(out, bus_signal*boost);
-			//Out.ar(out, bus_signal*boost);
+			EffectGUI.busOut(in, out, bus_signal*boost, in_signal);
 		}).add;
 
 		super.gui("Noise Repellent GUI", Rect(310,0, 310, 135));
@@ -2834,8 +2816,7 @@ JPverbGUI : EffectGUI {
 			);
 
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		}).add;
 
 		super.gui("JPverb", Rect(310,0, 430, 300));
@@ -3173,8 +3154,7 @@ EQGUI : EffectGUI {
 			bus_signal = LPF.ar(in_signal, 70, mul:loa);
 
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
-			Out.ar(out, bus_signal);
-			//XOut.ar(out, xfade, bus_signal);
+			EffectGUI.busOut(in, out, bus_signal, in_signal);
 		});
 
 		super.gui("Simpleeq", Rect(310,320, 430, 140)); // init super gui w
