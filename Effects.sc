@@ -856,9 +856,11 @@ AutoMultiNotchGUI : EffectGUI {
 			dry = In.ar(in, 2);
 			sig = dry;
 
-			nodes.do{|i|
+			// nodes.do ran only once (nodes is a control, not a number), so there was always one notch.
+			// Build the 8 the slider allows and turn off (0 dB) the ones over nodes
+			8.do{|i|
 				# freq, has_freq = Pitch.kr( Mix.new(sig), ampThreshold: 0.02, median: 7); // get the main resonant frequency
-				sig = BPeakEQ.ar(sig, freq: freq.lag(lag), rq: rq.lag(lag), db: db.lag(lag));
+				sig = BPeakEQ.ar(sig, freq: freq.lag(lag), rq: rq.lag(lag), db: (db * (nodes > i)).lag(lag));
 			};
 
 			env = EnvGen.kr(Env.asr(0.05, 1, 0.05), 1, doneAction: 2);
@@ -932,8 +934,10 @@ AutoMultiNotchGUI : EffectGUI {
 				synth = Synth.tail(Server.default, synthdef.name, [\uid, uid]);
 			};
 			Server.default.sync;
-			{ this.updateSynth }.defer;
-			("run"+synth.defName+"synth").postln;
+			if (closed, { synth.free; synth = nil }, { // the window was closed while the synth was starting
+				{ this.updateSynth }.defer;
+				("run"+synth.defName+"synth").postln;
+			});
 		};
 	}
 
@@ -1034,8 +1038,10 @@ AutoNotchGUI : EffectGUI {
 				synth = Synth.tail(Server.default, synthdef.name, [\uid, uid]);
 			};
 			Server.default.sync;
-			{ this.updateSynth }.defer;
-			("run"+synth.defName+"synth").postln;
+			if (closed, { synth.free; synth = nil }, { // the window was closed while the synth was starting
+				{ this.updateSynth }.defer;
+				("run"+synth.defName+"synth").postln;
+			});
 		};
 	}
 
@@ -2996,9 +3002,9 @@ DetectorGUI : EffectGUI {
 		super.init(exepath);
 		//midisetup = [[\freq, 23]];
 
-		synthdef = SynthDef(\ampfollow, {|in=3, out=25|
+		synthdef = SynthDef(\ampfollow, {|in=3, out=25, mute=0|
 			var amp = Amplitude.ar(In.ar(in, 1));
-			Out.ar(out, amp);
+			Out.ar(out, amp * (1 - mute).lag(0.02));
 		}).add;
 
 		super.gui("Amp follower", Rect(310,0, 310, 45));
@@ -3006,10 +3012,10 @@ DetectorGUI : EffectGUI {
 		controls[\onoff] = Button(w, 300@20)
 		.states_([
 			["mute", Color.black, Color.red],
-			["mute", Color.white, Color.black],
+			["muted", Color.white, Color.black],
 		])
 		.action_({ arg bu;
-			synth.set(\ampfollow, bu.value) //  THIS IS WRONG
+			synth.set(\mute, bu.value) // it used to set \ampfollow, which the SynthDef does not have
 		});
 
 		if (preset.isNil.not, { // not loading a preset file by default
@@ -3019,6 +3025,11 @@ DetectorGUI : EffectGUI {
 		if (autopreset.isNil.not, {
 			{ this.auto(autopreset) }.defer(1) // not in a hurry
 		});
+	}
+
+	prUpdateSynth { // when turned ON, send also the mute button
+		super.prUpdateSynth;
+		synth.set(\mute, controls[\onoff].value);
 	}
 
 	go {|flag|
@@ -3179,9 +3190,12 @@ EQGUI : EffectGUI {
 		synthdef = SynthDef(\simpleeq, {|in=0, out=0, hia=1, mia=1, loa=1, xfade= 0|
 			var bus_signal, in_signal;
 			in_signal= In.ar(in, 2) ;
-			bus_signal = HPF.ar(in_signal, 3000, mul:hia);
-			bus_signal = BPF.ar(in_signal, 1000, mul:mia);
-			bus_signal = LPF.ar(in_signal, 70, mul:loa);
+			// low shelf, mid peak and high shelf one after the other. A level of 1 is 0 dB, so with every level
+			// at 1 the signal does not change, and 0 is -40 dB.
+			// The 3 filters used to overwrite each other and only the last one (LPF 70Hz) was heard
+			bus_signal = BLowShelf.ar(in_signal, 200, 1, loa.max(0.01).ampdb);
+			bus_signal = BPeakEQ.ar(bus_signal, 1000, 1, mia.max(0.01).ampdb);
+			bus_signal = BHiShelf.ar(bus_signal, 3000, 1, hia.max(0.01).ampdb);
 
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			EffectGUI.busOut(in, out, bus_signal, in_signal);

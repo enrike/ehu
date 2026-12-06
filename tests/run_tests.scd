@@ -263,6 +263,61 @@ Routine {
 		check.("PitchCorrection: the scale typed in the text field goes to the synth", q.asArray == [1, 3, 6, 8, 10, 1, 1, 1, 1, 1, 1, 1]);
 		b.free; a.close; 0.3.wait;
 
+		// a level meter on a control bus: RMS of the audio bus 'in' over the last half second
+		SynthDef(\ehutestrms, {|in, out| Out.kr(out, RunningSum.rms(Mix(In.ar(in, 2)) * 0.5, 24000)) }).add;
+		x = Bus.control(s, 1);
+		s.sync;
+		n = {|bus| // reads the level of an audio bus
+			var c = Condition.new, val, probe = Synth.tail(s, \ehutestrms, [\in, bus, \out, x]);
+			1.wait;
+			x.get{|v| val = v; c.unhang }; c.hang;
+			probe.free;
+			val
+		};
+
+		// EQGUI: the 3 filters overwrote each other and only the last one (LPF 70Hz) was heard
+		~ehu_effects = List.new;
+		b = Synth.head(s, \ehutestsine, [\out, 10, \freq, 1000]);
+		a = EQGUI.new(preset:nil);
+		a.controls[\in].valueAction = 10; a.controls[\out].valueAction = 10; a.controls[\xfade].valueAction = 1;
+		a.controls[\on].valueAction = 1; 1.wait;
+		q = n.(10);
+		check.("EQ: with every level at 1 the signal does not change", (q - (0.3 / 2.sqrt)).abs < 0.01 or: { q });
+		a.controls[\midlevel].valueAction = 0; 0.5.wait;
+		q = n.(10);
+		check.("EQ: mid at 0 removes most of a 1000 Hz sine", q < 0.06 or: { q });
+		a.controls[\midlevel].valueAction = 1; a.controls[\lowlevel].valueAction = 0; a.controls[\hilevel].valueAction = 0; 0.5.wait;
+		q = n.(10);
+		check.("EQ: low and hi at 0 keep most of a 1000 Hz sine", q > 0.1 or: { q }); // the shelves take ~4 dB at 1000 Hz
+		b.free; a.close; 0.3.wait;
+
+		// AutoMultiNotch: nodes.do ran once, so the 'n' slider did nothing
+		a = AutoMultiNotchGUI.new(preset:nil);
+		a.controls[\on].valueAction = 1; 1.5.wait;
+		check.("AutoMultiNotch: the SynthDef has 8 notches", a.instVarAt(\synthdef).children.count(_.isKindOf(BPeakEQ)) == 16); // 8 per channel
+		a.controls[\nodes].valueAction = 2; 0.3.wait;
+		check.("AutoMultiNotch: the 'n' slider sets nodes", getArg.(a.synth, \nodes) == 2);
+		a.close; 0.3.wait;
+
+		// DetectorGUI: the mute button set \ampfollow, which the SynthDef does not have
+		b = Synth.head(s, \ehutestsine, [\out, 10, \freq, 440]);
+		a = DetectorGUI.new(preset:nil);
+		a.controls[\in].valueAction = 10; a.controls[\out].valueAction = 12;
+		a.controls[\onoff].valueAction = 1; // muted before turning on
+		a.controls[\on].valueAction = 1; 1.wait;
+		check.("Detector: ON sends the mute button", getArg.(a.synth, \mute) == 1);
+		check.("Detector: muted, nothing comes out", n.(12) < 0.001);
+		a.controls[\onoff].valueAction = 0; 0.3.wait;
+		q = n.(12);
+		check.("Detector: not muted, the amplitude comes out", q > 0.05 or: { q });
+		b.free; a.close; x.free; 0.3.wait;
+
+		// ChaosPlayer starts its synth when it opens: closing the window right away left that synth playing
+		a = ChaosPlayerGUI.new(preset:nil);
+		while { a.w.isNil } { 0.01.wait }; // the window is made once the server is ready
+		a.w.close; 2.wait;
+		check.("ChaosPlayer closed right after opening leaves no synth", synthsInOrder.().includes(\chaosplayer).not);
+
 		// Feedback1 sends the GUI state when turned on (updateall used \damp instead of \damping)
 		f = Feedback1.new(preset:nil);
 		f.controls[\vol].value = 0; // silence
