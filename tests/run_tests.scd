@@ -78,6 +78,8 @@ Routine {
 	check.("ChordGUI.main is the feedback unit", f.instVarAt(\utils).last.instVarAt(\main) === f);
 	noError.("Feedback1.gneck opens a GNeck connected to the feedback unit", { f.gneck(nil) });
 	check.("GNeck.main is the feedback unit", f.instVarAt(\utils).last.instVarAt(\main) === f);
+	check.("Feedback1 reverb has 5 allpasses per channel (revtimes.do ran once)",
+		f.instVarAt(\synthdef).children.count(_.isKindOf(AllpassN)) == (5 * 2));
 	f.controls[\deltime].valueAction = 0;
 	check.("Feedback1 deltime cannot go below 10 (1/0 and max delay)", f.controls[\deltime].value >= 10);
 	f.controls[\notch].valueAction = 1; // synth is not running
