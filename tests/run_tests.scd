@@ -95,8 +95,44 @@ Routine {
 	check.("'p' button opened a window", Window.allWindows.size == (before + 1));
 	closeAll.();
 
+	// every slider must control an argument that exists in its SynthDef, and MIDI must point to existing controls
+	(EffectGUI.allSubclasses.reject{|cl| cl.name.asString.contains("OLD") }).do{|cl|
+		var e, probe, defnames, wrong, midiwrong;
+		e = try { cl.new(preset:nil) } { nil }; // effects that need plugins that are not installed do not open
+		0.1.wait;
+		if (e.isNil or: { e.controls.isNil }, {
+			("SKIP " ++ cl ++ " (does not open here: missing plugin?)").postln
+		}, {
+			midiwrong = (e.instVarAt(\midisetup)[\controls] ++ e.instVarAt(\midisetup)[\buttons])
+			.collect(_[0]).reject{|k| e.controls[k].notNil };
+			check.(cl.name ++ ": MIDI points to existing controls", midiwrong.isEmpty or: { midiwrong });
+			defnames = (e.instVarAt(\synthdef).allControlNames ? []).collect(_.name).asSet;
+			if (e.instVarAt(\synthdef).name.asSymbol != \default, { // some effects define their SynthDef when turned on
+				probe = EhuTestSetProbe.new;
+				e.instVarPut(\synth, probe);
+				e.controls.do{|w| if (w.isKindOf(EZSlider), { try { w.doAction } }) };
+				e.instVarPut(\synth, nil);
+				wrong = probe.names.reject{|n| defnames.includes(n) };
+				check.(cl.name ++ ": sliders control arguments of the SynthDef", wrong.isEmpty or: { wrong.asArray });
+			});
+		});
+		closeAll.();
+	};
+
+	// presets used to store the midi/auto SimpleButton objects
+	a = TremoloGUI.new(PathName.tmp, nil);
+	File.mkdir(PathName.tmp +/+ "presets");
+	a.save("ehutest");
+	x = Object.readArchive(PathName.tmp +/+ "presets" +/+ "tremolo_ehutest.preset");
+	File.delete(PathName.tmp +/+ "presets" +/+ "tremolo_ehutest.preset");
+	check.("presets do not store the midi/auto buttons", x.values.any(_.isKindOf(SimpleButton)).not);
+	closeAll.();
+
 	"\n======== audio tests ========".postln;
-	s.bootSync;
+	s.boot;
+	x = 0;
+	while { s.serverRunning.not and: { x < 200 } } { 0.1.wait; x = x + 1 }; // give up after 20 secs
+	if (s.serverRunning, { s.sync });
 	if (s.serverRunning.not, {
 		"Server did not boot: skipping audio tests".postln;
 	}, {

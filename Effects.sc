@@ -1122,14 +1122,15 @@ PitchShiftDispersionGUI : EffectGUI {
 	init {|exepath, preset, autopreset|
 		super.init(exepath);
 
-		midisetup[\controls].add( [\freq, 23]);
+		midisetup[\controls].add( [\pitchRatio, 23]);
 
-		synthdef = SynthDef(\pshift, {|in=0, out=0, pitchRatio=1, pitchDispersion=0, timeDispersion=0, xfade= 0| //(0..2pi)
+		// own name: PitchShiftGUI uses \pshift with other arguments
+		synthdef = SynthDef(\pshiftdisp, {|in=0, out=0, windowSize=0.2, pitchRatio=1, pitchDispersion=0, timeDispersion=0, xfade= 0|
 			var bus_signal, in_signal, a_signal, b_signal;
 			in_signal = In.ar(in, 2);
-			bus_signal = PitchShift.ar(in_signal, pitchRatio: pitchRatio,pitchDispersion: pitchDispersion, timeDispersion: timeDispersion );
-			a_signal = PitchShift.ar(in_signal, pitchRatio: pitchRatio,pitchDispersion: pitchDispersion, timeDispersion: timeDispersion );
-			b_signal = PitchShift.ar(in_signal, pitchRatio: pitchRatio,pitchDispersion: pitchDispersion, timeDispersion: timeDispersion );
+			bus_signal = PitchShift.ar(in_signal, windowSize: windowSize, pitchRatio: pitchRatio,pitchDispersion: pitchDispersion, timeDispersion: timeDispersion );
+			a_signal = PitchShift.ar(in_signal, windowSize: windowSize, pitchRatio: pitchRatio,pitchDispersion: pitchDispersion, timeDispersion: timeDispersion );
+			b_signal = PitchShift.ar(in_signal, windowSize: windowSize, pitchRatio: pitchRatio,pitchDispersion: pitchDispersion, timeDispersion: timeDispersion );
 			bus_signal = (bus_signal + a_signal + b_signal) / 3;
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
@@ -1146,8 +1147,8 @@ PitchShiftDispersionGUI : EffectGUI {
 		controls[\windowSize] = EZSlider( w,         // parent
 			slbounds,    // bounds
 			"windowSize",  // label
-			ControlSpec(0, 3, \lin, 0.001, 1),     // controlSpec
-			{ |ez| synth.set(\windowSize, ez.value) } // action
+			ControlSpec(0.01, 3, \lin, 0.001, 0.2),     // controlSpec
+			{ |ez| synth.set(\windowSize, ez.value) } // PitchShift reads windowSize only when the synth starts: turn OFF/ON to hear it
 		);
 		controls[\windowSize].numberView.maxDecimals = 3 ;
 		this.pbut(\windowSize);
@@ -1200,6 +1201,10 @@ PitchShiftDispersionGUI : EffectGUI {
 		});
 	}
 
+
+	audio {|argarr=#[]|
+		super.audio(argarr ++ [\windowSize, controls[\windowSize].value]); // windowSize cannot change later
+	}
 }
 
 
@@ -1213,7 +1218,7 @@ PitchShiftGUI : EffectGUI {
 	init {|exepath, preset, autopreset|
 		super.init(exepath);
 
-		midisetup[\controls].add( [\freq, 23]);
+		midisetup[\controls].add( [\pitchRatio, 23]);
 
 		synthdef = SynthDef(\pshift, {|in=0, out=0, pitchRatio=1, pitchDispersion=0, timeDispersion=0, xfade= 0| //(0..2pi)
 			var bus_signal, in_signal;
@@ -1301,7 +1306,7 @@ PitchShiftBrownGUI : EffectGUI {
 			PitchShift.ar(in_signal[1], pitchRatio: LFBrownNoise0.ar(freq, dev).lag) +
 			PitchShift.ar(in_signal[2], pitchRatio: LFBrownNoise0.ar(freq, dev).lag) +
 			PitchShift.ar(in_signal[3], pitchRatio: LFBrownNoise0.ar(freq, dev).lag) ;
-			bus_signal = (bus_signal * xfade) + (in_signal.sum * (1 - xfade));
+			bus_signal = (bus_signal * xfade) + (in_signal[0] * (1 - xfade)); // the dry signal once, not 4 times
 			Out.ar(out, bus_signal);
 			//XOut.ar(out, xfade, bus_signal);
 		});
@@ -1328,7 +1333,7 @@ PitchShiftBrownGUI : EffectGUI {
 			slbounds,    // bounds
 			"dist",  // label
 			ControlSpec(0, 1, \lin, 0.001, 1),     // controlSpec
-			{ |ez| synth.set(\dist, ez.value) } // action
+			{ |ez| synth.set(\dev, ez.value) } // action
 		);
 		controls[\dist].numberView.maxDecimals = 3 ;
 		this.pbut(\dist);

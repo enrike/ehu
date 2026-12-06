@@ -96,7 +96,9 @@ BaseGUI {
 		data.put(\bounds, w.bounds);
 
 		controls.keysValuesDo { |key, widget|
-			data.put(key, widget.value)
+			if (widget.isKindOf(SimpleButton).not, { // midi/auto buttons have no value to save
+				data.put(key, widget.value)
+			})
 		};
 
 		("saving preset into" + path ++ Platform.pathSeparator ++ "presets" ++ Platform.pathSeparator ++ filename).postln;
@@ -276,6 +278,7 @@ EffectGUI : BaseGUI {
 		if (i.isNil, { ^this }); // not running
 		j = i + dir;
 		if ((j < 0) or: { j >= ~ehu_effects.size }, { ^this });
+		if (~ehu_effects[j].respondsTo(\synth).not, { ^this }); // Pads are in the list too, but have no single synth
 		if (dir < 0, {
 			synth.moveBefore(~ehu_effects[j].synth)
 		}, {
@@ -288,6 +291,13 @@ EffectGUI : BaseGUI {
 	// send the current state of the GUI to the synth.
 	// sliders and in/out menus already know which synth argument they control in their action
 	updateSynth {
+		// in a bundle like the synth creation (Server.bind), so the values get there after the synth exists
+		Server.default.bind {
+			this.prUpdateSynth
+		}
+	}
+
+	prUpdateSynth {
 		controls.keysValuesDo{|key, widget|
 			if (widget.isKindOf(EZSlider) or: { [\in, \out].includes(key) and: { widget.isClosed.not } }, { // One2Many destroys \out
 				widget.doAction

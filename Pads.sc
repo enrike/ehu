@@ -17,7 +17,6 @@ PadsLauncher : BaseGUI {
 
 		//this.close;
 
-		path=exepath;
 		out= 0;
 		col= 5;
 		size= 120;
