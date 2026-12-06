@@ -26,3 +26,7 @@ There are also tools used to construct the GUIs (EffectsGUI.sc, AutoGUI.sc, Para
 ![screenshot](/screenshot.jpg?raw=true "screenshot")
 
 
+
+## Tests
+
+`tests/run_tests.sh` runs `tests/run_tests.scd` without opening windows on screen and exits with an error if any check fails. It needs `sclang`; the audio tests also need `scsynth` and a running audio backend (on a machine without a sound card, `jackd -d dummy &` is enough). The tests can also be run from the IDE by evaluating `tests/run_tests.scd`.
