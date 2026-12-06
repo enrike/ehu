@@ -25,6 +25,7 @@ ParamWinGUI : BaseGUI {
 
 		w.onClose = {
 			loopf.stop;
+			this.close; // removes the window from ~ehuws
 		};
 
 		StaticText(w, 10@20);
@@ -43,11 +44,11 @@ ParamWinGUI : BaseGUI {
 			if (butt.value==0, {loopf.pause}, {loopf.resume});
 		});
 
-		ActionButton(w,"reset",{
+		SimpleButton(w,"reset",{
 			{loopf.reset}.defer(0.2);  // otherwise wont stop
 		});
 
-		ActionButton(w,"rand",{
+		SimpleButton(w,"rand",{
 			lmsl.value_(Array.fill(w.bounds.width/6, {1.0.rand}));
 		});
 
@@ -75,7 +76,7 @@ ParamWinGUI : BaseGUI {
 				lmsl.index_(index%lmsl.size); //next step
 				index = index + 1;
 
-				(lfield.value.asInteger/lmsl.size).wait; // each cycle takes as many secs as the lfield says
+				(lfield.value.asFloat.max(0.1)/lmsl.size).wait; // each cycle takes as many secs as the lfield says. 0 would hang the clock
 			});
 		};
 		loopf.play(AppClock); //START

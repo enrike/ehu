@@ -202,10 +202,9 @@ EffectGUI : BaseGUI {
 
 	pbut {|controlname| // opens a window to draw how the control changes over time
 		SimpleButton(w,"p",{
-			ParamWinNew.new(controls[controlname].label.asString, ControlSpec(0, 1), presetspath:path,
-				func:{|data| // data goes 0-1
-					controls[controlname].valueAction = controls[controlname].controlSpec.map(data.asFloat);
-			});
+			ParamWinGUI.new(path:path, name:controls[controlname].label, func:{|data|
+				controls[controlname].valueAction = controls[controlname].controlSpec.map(data.asFloat);
+			} );
 		});
 	}
 
