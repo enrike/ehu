@@ -143,6 +143,21 @@ Routine {
 	check.("MIDI: no MIDIdefs left after closing every window", EhuMIDI.defs.isEmpty);
 	closeAll.();
 
+	// PitchCorrection spread the 12 notes proportionally over the scale instead of going to the closest note of the scale
+	x = Scale.minor.degrees; // A minor if 0 is A: [0, 2, 3, 5, 7, 8, 10]
+	check.("PitchCorrection: a note of the scale does not change",
+		(57..69).select{|n| x.includes(n % 12) }.every{|n| PitchCorrection.nearestNote(n, x) == n });
+	check.("PitchCorrection: a note goes to the closest note of the scale",
+		[[1, 0], [1.6, 2], [4, 3], [6.4, 7], [9.4, 10], [11, 10], [11.6, 12], [-0.4, 0], [60.3, 60]]
+		.every{|pair| (PitchCorrection.nearestNote(pair[0], x) - pair[1]).abs < 1e-9 }
+		or: { [1, 1.6, 4, 6.4, 9.4, 11, 11.6, -0.4, 60.3].collect{|n| PitchCorrection.nearestNote(n, x) } });
+	check.("PitchCorrection: scales with fewer than 7 notes work",
+		PitchCorrection.nearestNote(66, [0, 2, 4, 7, 9]) == 67 and: { PitchCorrection.nearestNote(70.6, [0, 2, 4, 7, 9]) == 72 });
+	check.("PitchCorrection: the scale is padded to 12 numbers",
+		PitchCorrection.parseDegrees("[0, 2, 4, 7, 9]") == [0, 2, 4, 7, 9, 0, 0, 0, 0, 0, 0, 0]);
+	check.("PitchCorrection: text that is not a scale is refused",
+		["hello", "[]", "[0, \\a]", (0..12).asString].every{|t| PitchCorrection.parseDegrees(t).isNil });
+
 	// presets used to store the midi/auto SimpleButton objects
 	a = TremoloGUI.new(PathName.tmp, nil);
 	File.mkdir(PathName.tmp +/+ "presets");
@@ -212,7 +227,7 @@ Routine {
 			if (e.notNil and: { e.controls.notNil and: { e.controls[\xfade].notNil } }, {
 				SynthDef(\ehutestdc, {|out, val| Out.ar(out, DC.ar(val ! 2)) }).add;
 				SynthDef(\ehutestprobe, {|in, out| Out.kr(out, A2K.kr(In.ar(in, 2))) }).add;
-				s.sync;
+		s.sync;
 				~ehu_effects = List.new;
 				src = Synth.head(s, \ehutestdc, [\out, 10, \val, 0.5]);
 				e.controls[\xfade].valueAction = 0;
@@ -232,6 +247,21 @@ Routine {
 		};
 		x.free;
 		closeAll.();
+
+		// PitchCorrection: the synth used the SynthDef's scale (minor) until the text field was edited
+		SynthDef(\ehutestsine, {|out, freq| Out.ar(out, SinOsc.ar(freq, 0, 0.3) ! 2) }).add;
+		s.sync;
+		~ehu_effects = List.new;
+		b = Synth.head(s, \ehutestsine, [\out, 10, \freq, 450]);
+		a = PitchCorrection.new(preset:nil);
+		a.controls[\in].valueAction = 10; a.controls[\out].valueAction = 12; a.controls[\xfade].valueAction = 1;
+		a.controls[\on].valueAction = 1; 1.5.wait;
+		c = Condition.new; a.synth.getn(\degrees, 12, {|v| q = v; c.unhang }); c.hang;
+		check.("PitchCorrection ON sends the scale in the text field (C major)", q.asArray == [0, 2, 4, 5, 7, 9, 11, 0, 0, 0, 0, 0]);
+		a.controls[\degrees].valueAction = "[1, 3, 6, 8, 10]"; 0.5.wait;
+		c = Condition.new; a.synth.getn(\degrees, 12, {|v| q = v; c.unhang }); c.hang;
+		check.("PitchCorrection: the scale typed in the text field goes to the synth", q.asArray == [1, 3, 6, 8, 10, 1, 1, 1, 1, 1, 1, 1]);
+		b.free; a.close; 0.3.wait;
 
 		// Feedback1 sends the GUI state when turned on (updateall used \damp instead of \damping)
 		f = Feedback1.new(preset:nil);
