@@ -119,7 +119,63 @@ Launcher {
 		~utils.do{|ut|
 			("-"+ut).postln;
 			try {ut.close}
-	};}
+		}
+	}
+}
+
+
+
+GainGUI : EffectGUI {
+
+	*new {|exepath, preset=\default, autopreset|
+		^super.new.init(exepath, preset, autopreset);
+	}
+
+	init {|exepath, preset, autopreset|
+		super.init(exepath);
+
+		//midisetup = [[\gain, 16], [\xfade, 17]]; // control, MIDI effect channel
+
+		synthdef = SynthDef(\gain, {|in=0, out=0, gain=0, xfade= 0|
+			var bus_signal, in_signal;
+			in_signal = In.ar(in, 2);
+			bus_signal = in_signal * gain;
+			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
+			Out.ar(out, bus_signal);
+		});
+
+		super.gui("Gain", 430@70); // init super gui w
+
+		w.view.decorator.nextLine;
+
+		order.add(\gain);
+		controls[\gain] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"gain",  // label
+			ControlSpec(0.001, 10, \lin, 0.001, 0.1),     // controlSpec
+			{ |ez| synth.set(\gain, ez.value) } // action
+		);
+		controls[\gain].numberView.maxDecimals = 3 ;
+		this.pbut(\gain);
+
+		order.add(\xfade);
+		controls[\xfade] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"dry/wet",  // label
+			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
+			{ |ez| synth.set(\xfade, ez.value) } // action
+		).valueAction_(0);
+		controls[\xfade].numberView.maxDecimals = 3 ;
+		this.pbut(\xfade);
+
+		if (preset.isNil.not, { // not loading a preset file by default
+			super.preset( w.name, preset ); // try to read and apply the default preset
+		});
+
+		if (autopreset.isNil.not, {
+			{ this.auto(autopreset) }.defer(1) // not in a hurry
+		});
+	}
 }
 
 
@@ -132,7 +188,7 @@ TremoloGUI : EffectGUI {
 	init {|exepath, preset, autopreset|
 		super.init(exepath);
 
-		midisetup = [[\tremolo, 16], [\xfade, 17]]; // control, MIDI effect channel
+		//midisetup = [[\tremolo, 16], [\xfade, 17]]; // control, MIDI effect channel
 
 		synthdef = SynthDef(\trem, {|in=0, out=0, freq=0, xfade= 0|
 			var bus_signal, in_signal;
@@ -140,6 +196,7 @@ TremoloGUI : EffectGUI {
 			bus_signal = in_signal * SinOsc.ar(freq);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
 		});
 
 		super.gui("Tremolo", 430@70); // init super gui w
@@ -159,7 +216,7 @@ TremoloGUI : EffectGUI {
 		order.add(\xfade);
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
-			"xfade",  // label
+			"dry/wet",  // label
 			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 			{ |ez| synth.set(\xfade, ez.value) } // action
 		).valueAction_(0);
@@ -206,6 +263,7 @@ NormalizerGUI : EffectGUI {
 			bus_signal = Normalizer.ar(in_signal, level, 0.01);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
 		});
 
 		super.gui("Normalizer", Rect(310,320, 430, 70)); // init super gui w
@@ -218,11 +276,11 @@ NormalizerGUI : EffectGUI {
 			ControlSpec(0, 1, \lin, 0.001, 1),     // controlSpec
 			{ |ez| synth.set(\level, ez.value) } // action
 		);
-		this.pbut(\xfadelevel);
+		this.pbut(\level);
 
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
-			"xfade",  // label
+			"dry/wet",  // label
 			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 			{ |ez| synth.set(\xfade, ez.value) } // action
 		).valueAction_(0);
@@ -276,7 +334,7 @@ LimiterGUI : EffectGUI {
 
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
-			"xfade",  // label
+			"dry/wet",  // label
 			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 			{ |ez| synth.set(\xfade, ez.value) } // action
 		).valueAction_(0);
@@ -467,7 +525,7 @@ this.pbut(\makeup);
 
 controls[\xfade] = EZSlider( w,         // parent
 slbounds,    // bounds
-"xfade",  // label
+"dry/wet",  // label
 ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 { |ez| synth.set(\xfade, ez.value) } // action
 ).valueAction_(0);
@@ -505,6 +563,7 @@ SoundGateGUI : EffectGUI {
 			//bus_signal = (in_signal / gainDb.dbamp) * (makeup+1);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
 		});
 
 		super.gui("Soundgate", Rect(310,0, 430, 155));
@@ -561,7 +620,7 @@ SoundGateGUI : EffectGUI {
 
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
-			"xfade",  // label
+			"dry/wet",  // label
 			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 			{ |ez| synth.set(\xfade, ez.value) } // action
 		).valueAction_(0);
@@ -599,6 +658,7 @@ CompressorGUI : EffectGUI {
 			bus_signal = in_signal * gainDb.dbamp * (makeup+1);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
 		});
 
 		super.gui("Compressor", Rect(310,0, 430, 155));
@@ -655,7 +715,7 @@ CompressorGUI : EffectGUI {
 
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
-			"xfade",  // label
+			"dry/wet",  // label
 			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 			{ |ez| synth.set(\xfade, ez.value) } // action
 		).valueAction_(0);
@@ -682,8 +742,8 @@ CompanderGUI : EffectGUI {
 	init {|exepath, preset, autopreset|
 		super.init(exepath);
 
-		midisetup = [[\thresh, 18], [\slopeBelow, 19], [\slopeAbove, 20], [\clampTime, 21],
-			[\relaxTime, 22], [\xfade, 23]]; // control, MIDI effect channel
+		//midisetup = [[\thresh, 18], [\slopeBelow, 19], [\slopeAbove, 20], [\clampTime, 21],
+		//	[\relaxTime, 22], [\xfade, 23]]; // control, MIDI effect channel
 
 		synthdef = SynthDef(\compexp, {|in=0, out=0, thresh=0.5, slopeBelow=1, slopeAbove=1, clampTime=0.01,
 			relaxTime=0.01, xfade= 0|
@@ -693,6 +753,7 @@ CompanderGUI : EffectGUI {
 				slopeAbove.lag(0.05), clampTime.lag(0.05), relaxTime.lag(0.05));
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
 		});
 
 		super.gui("Compressor_Expander", Rect(310,0, 430, 155));
@@ -734,7 +795,7 @@ CompanderGUI : EffectGUI {
 		controls[\slopeBelow] = EZSlider( w,         // parent
 			slbounds,    // bounds
 			"slpBelow",  // label
-			ControlSpec(-2, 5, \lin, 0.01, 1),     // controlSpec
+			ControlSpec(0, 5, \lin, 0.01, 1),     // controlSpec
 			{ |ez| synth.set(\slopeBelow, ez.value) } // action
 		);
 		controls[\slopeBelow].numberView.maxDecimals = 3 ;
@@ -744,7 +805,7 @@ CompanderGUI : EffectGUI {
 		controls[\slopeAbove] = EZSlider( w,         // parent
 			slbounds,    // bounds
 			"slpAbove",  // label
-			ControlSpec(-2, 5, \lin, 0.01, 0.5),     // controlSpec
+			ControlSpec(0, 5, \lin, 0.01, 0.5),     // controlSpec
 			{ |ez| synth.set(\slopeAbove, ez.value) } // action
 		);
 		controls[\slopeAbove].numberView.maxDecimals = 3 ;
@@ -754,7 +815,7 @@ CompanderGUI : EffectGUI {
 		controls[\clampTime] = EZSlider( w,         // parent
 			slbounds,    // bounds
 			"clpTime",  // label
-			ControlSpec(0, 0.3, \lin, 0.001, 0.01),     // controlSpec
+			ControlSpec(0, 3, \lin, 0.001, 0.01),     // controlSpec
 			{ |ez| synth.set(\clampTime, ez.value) } // action
 		);
 		controls[\clampTime].numberView.maxDecimals = 3 ;
@@ -764,7 +825,7 @@ CompanderGUI : EffectGUI {
 		controls[\relaxTime] = EZSlider( w,         // parent
 			slbounds,    // bounds
 			"rlxTime",  // label
-			ControlSpec(0, 0.3, \lin, 0.001, 0.01),     // controlSpec
+			ControlSpec(0, 3, \lin, 0.001, 0.01),     // controlSpec
 			{ |ez| synth.set(\relaxTime, ez.value) } // action
 		);
 		controls[\relaxTime].numberView.maxDecimals = 3 ;
@@ -772,7 +833,7 @@ CompanderGUI : EffectGUI {
 
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
-			"xfade",  // label
+			"dry/wet",  // label
 			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 			{ |ez| synth.set(\xfade, ez.value) } // action
 		).valueAction_(0);
@@ -822,7 +883,9 @@ AutoMultiNotchGUI : EffectGUI {
 
 		{
 			this.send;
-			synth = Synth.tail(Server.default, \automultinotch, [\uid, uid]);// ovewrite
+			Server.default.bind {
+				synth = Synth.tail(Server.default, \automultinotch, [\uid, uid]);// ovewrite
+			}
 		}.defer(1);
 
 		this.gui("AutoMultiNotch", 360@115);
@@ -878,7 +941,9 @@ AutoMultiNotchGUI : EffectGUI {
 
 	audio {
 		Server.default.waitForBoot{
-			synth = Synth.tail(Server.default, synthdef.name, [\uid, uid]);
+			Server.default.bind {
+				synth = Synth.tail(Server.default, synthdef.name, [\uid, uid]);
+			};
 			Server.default.sync;
 			("run"+synth.defName+"synth").postln;
 		};
@@ -922,7 +987,9 @@ AutoNotchGUI : EffectGUI {
 		{
 			this.send;
 			Server.default.sync;
-			synth = Synth.tail(Server.default, \autonotch, [\uid, uid]);// ovewrite
+			Server.default.bind {
+				synth = Synth.tail(Server.default, \autonotch, [\uid, uid]);// ovewrite
+			}
 		}.defer(1);
 
 		pitchOSCF = OSCFunc({|msg|
@@ -976,7 +1043,9 @@ AutoNotchGUI : EffectGUI {
 
 	audio {
 		Server.default.waitForBoot{
-			synth = Synth.tail(Server.default, synthdef.name, [\uid, uid]);
+			Server.default.bind {
+				synth = Synth.tail(Server.default, synthdef.name, [\uid, uid]);
+			};
 			Server.default.sync;
 			("run"+synth.defName+"synth").postln;
 		};
@@ -999,7 +1068,7 @@ FreqShiftGUI : EffectGUI {
 	init {|exepath, preset, autopreset|
 		super.init(exepath);
 
-		midisetup = [[\freq, 23]];
+		midisetup[\controls].add( [\freq, 23] );
 
 		synthdef = SynthDef(\fshift, {|in=0, out=0, freq=0, phase=0, xfade= 0| //(0..2pi)
 			var bus_signal, in_signal;
@@ -1007,6 +1076,9 @@ FreqShiftGUI : EffectGUI {
 			bus_signal = FreqShift.ar(in_signal, freq, phase);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
+			//ReplaceOut.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal)
 		});
 
 		super.gui("FreqShift", Rect(310,0, 430, 75));
@@ -1027,7 +1099,7 @@ FreqShiftGUI : EffectGUI {
 
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
-			"xfade",  // label
+			"dry/wet",  // label
 			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 			{ |ez| synth.set(\xfade, ez.value) } // action
 		).valueAction_(0);
@@ -1044,6 +1116,96 @@ FreqShiftGUI : EffectGUI {
 
 }
 
+
+
+PitchShiftDispersionGUI : EffectGUI {
+
+	*new {|exepath, preset=\default, autopreset|
+		^super.new.init(exepath, preset, autopreset);
+	}
+
+	init {|exepath, preset, autopreset|
+		super.init(exepath);
+
+		midisetup[\controls].add( [\freq, 23]);
+
+		synthdef = SynthDef(\pshift, {|in=0, out=0, pitchRatio=1, pitchDispersion=0, timeDispersion=0, xfade= 0| //(0..2pi)
+			var bus_signal, in_signal, a_signal, b_signal;
+			in_signal = In.ar(in, 2);
+			bus_signal = PitchShift.ar(in_signal, pitchRatio: pitchRatio,pitchDispersion: pitchDispersion, timeDispersion: timeDispersion );
+			a_signal = PitchShift.ar(in_signal, pitchRatio: pitchRatio,pitchDispersion: pitchDispersion, timeDispersion: timeDispersion );
+			b_signal = PitchShift.ar(in_signal, pitchRatio: pitchRatio,pitchDispersion: pitchDispersion, timeDispersion: timeDispersion );
+			bus_signal = (bus_signal + a_signal + b_signal) / 3;
+			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
+			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
+		});
+
+		super.gui("PitchShiftDispersion", Rect(310,0, 430, 150));
+
+		w.view.decorator.nextLine;
+
+		////////////////////////
+
+		order.add(\windowSize);
+		controls[\windowSize] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"windowSize",  // label
+			ControlSpec(0, 3, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\windowSize, ez.value) } // action
+		);
+		controls[\windowSize].numberView.maxDecimals = 3 ;
+		this.pbut(\windowSize);
+
+		order.add(\pitchRatio);
+		controls[\pitchRatio] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"ratio",  // label
+			ControlSpec(0, 4, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\pitchRatio, ez.value) } // action
+		);
+		controls[\pitchRatio].numberView.maxDecimals = 3 ;
+		this.pbut(\pitchRatio);
+
+		order.add(\pitchDispersion);
+		controls[\pitchDispersion] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"pitchD",  // label
+			ControlSpec(0, 3, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\pitchDispersion, ez.value) } // action
+		);
+		controls[\pitchDispersion].numberView.maxDecimals = 3 ;
+		this.pbut(\pitchDispersion);
+
+
+		order.add(\timeDispersion);
+		controls[\timeDispersion] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"timeD",  // label
+			ControlSpec(0, 2, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\timeDispersion, ez.value) } // action
+		);
+		controls[\timeDispersion].numberView.maxDecimals = 3 ;
+		this.pbut(\timeDispersion);
+
+		controls[\xfade] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"dry/wet",  // label
+			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
+			{ |ez| synth.set(\xfade, ez.value) } // action
+		).valueAction_(0);
+		this.pbut(\xfade);
+
+		if (preset.isNil.not, { // not loading a preset file by default
+			super.preset( w.name, preset ); // try to read and apply the default preset
+		});
+
+		if (autopreset.isNil.not, {
+			{ this.auto(autopreset) }.defer(1) // not in a hurry
+		});
+	}
+
+}
 
 
 
@@ -1056,17 +1218,100 @@ PitchShiftGUI : EffectGUI {
 	init {|exepath, preset, autopreset|
 		super.init(exepath);
 
-		midisetup = [[\freq, 23]];
+		midisetup[\controls].add( [\freq, 23]);
 
-		synthdef = SynthDef(\pshift, {|in=0, out=0, freq=1, xfade= 0| //(0..2pi)
+		synthdef = SynthDef(\pshift, {|in=0, out=0, pitchRatio=1, pitchDispersion=0, timeDispersion=0, xfade= 0| //(0..2pi)
 			var bus_signal, in_signal;
 			in_signal = In.ar(in, 2);
-			bus_signal = PitchShift.ar(in_signal, pitchRatio:freq);
+			bus_signal = PitchShift.ar(in_signal, pitchRatio: pitchRatio,pitchDispersion: pitchDispersion, timeDispersion: timeDispersion );
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
 		});
 
-		super.gui("PitchShift", Rect(310,0, 430, 75));
+		super.gui("PitchShift", Rect(310,0, 430, 115));
+
+		w.view.decorator.nextLine;
+
+		////////////////////////
+
+		order.add(\pitchRatio);
+		controls[\pitchRatio] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"pitchRatio",  // label
+			ControlSpec(0, 4, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\pitchRatio, ez.value) } // action
+		);
+		controls[\pitchRatio].numberView.maxDecimals = 3 ;
+		this.pbut(\pitchRatio);
+
+
+		order.add(\pitchDispersion);
+		controls[\pitchDispersion] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"pitchD",  // label
+			ControlSpec(0, 3, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\pitchDispersion, ez.value) } // action
+		);
+		controls[\pitchDispersion].numberView.maxDecimals = 3 ;
+		this.pbut(\pitchDispersion);
+
+
+		order.add(\timeDispersion);
+		controls[\timeDispersion] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"timeD",  // label
+			ControlSpec(0, 2, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\timeDispersion, ez.value) } // action
+		);
+		controls[\timeDispersion].numberView.maxDecimals = 3 ;
+		this.pbut(\timeDispersion);
+
+		controls[\xfade] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"dry/wet",  // label
+			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
+			{ |ez| synth.set(\xfade, ez.value) } // action
+		).valueAction_(0);
+		this.pbut(\xfade);
+
+		if (preset.isNil.not, { // not loading a preset file by default
+			super.preset( w.name, preset ); // try to read and apply the default preset
+		});
+
+		if (autopreset.isNil.not, {
+			{ this.auto(autopreset) }.defer(1) // not in a hurry
+		});
+	}
+
+}
+
+
+PitchShiftBrownGUI : EffectGUI {
+
+	*new {|exepath, preset=\default, autopreset|
+		^super.new.init(exepath, preset, autopreset);
+	}
+
+	init {|exepath, preset, autopreset|
+		super.init(exepath);
+
+
+		synthdef = SynthDef(\pshift4, {|in=0, out=0, freq=1, dev=1.0, xfade= 0| //(0..2pi)
+			var bus_signal, in_signal=Array();
+			in_signal = Array.fill(4, In.ar(in, 2));
+			bus_signal =
+			// LFBrownNoise0.kr(freq, dev)
+			PitchShift.ar(in_signal[0], pitchRatio: LFBrownNoise0.ar(freq, dev).lag) +
+			PitchShift.ar(in_signal[1], pitchRatio: LFBrownNoise0.ar(freq, dev).lag) +
+			PitchShift.ar(in_signal[2], pitchRatio: LFBrownNoise0.ar(freq, dev).lag) +
+			PitchShift.ar(in_signal[3], pitchRatio: LFBrownNoise0.ar(freq, dev).lag) ;
+			bus_signal = (bus_signal * xfade) + (in_signal.sum * (1 - xfade));
+			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
+		});
+
+		super.gui("PitchShiftBrown", Rect(310,0, 430, 100));
 
 		w.view.decorator.nextLine;
 
@@ -1076,15 +1321,26 @@ PitchShiftGUI : EffectGUI {
 		controls[\freq] = EZSlider( w,         // parent
 			slbounds,    // bounds
 			"freq",  // label
-			ControlSpec(0, 5, \lin, 0.001, 1),     // controlSpec
+			ControlSpec(0, 100, \lin, 0.001, 20),     // controlSpec
 			{ |ez| synth.set(\freq, ez.value) } // action
 		);
 		controls[\freq].numberView.maxDecimals = 3 ;
 		this.pbut(\freq);
 
+
+		order.add(\dist);
+		controls[\dist] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"dist",  // label
+			ControlSpec(0, 1, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\dist, ez.value) } // action
+		);
+		controls[\dist].numberView.maxDecimals = 3 ;
+		this.pbut(\dist);
+
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
-			"xfade",  // label
+			"dry/wet",  // label
 			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 			{ |ez| synth.set(\xfade, ez.value) } // action
 		).valueAction_(0);
@@ -1103,6 +1359,10 @@ PitchShiftGUI : EffectGUI {
 
 
 
+
+
+
+
 ChaosPitchShiftGUI : EffectGUI {
 
 	*new {|exepath, preset=\default, autopreset|
@@ -1112,14 +1372,13 @@ ChaosPitchShiftGUI : EffectGUI {
 	init {|exepath, preset, autopreset|
 		super.init(exepath);
 
-		//midisetup = [[\freq, 23]];
-
 		synthdef = SynthDef(\chaoticPitchShift, {|in=0, out=0, a=1.4, b=0.3, xfade= 0|
 			var in_signal, bus_signal;
 			in_signal = In.ar(in, 2);
 			bus_signal = PitchShift.ar(in_signal, pitchRatio:HenonN.ar(SampleRate.ir, a, b));
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
 		}).add;
 
 		super.gui("ChaosPitchShift", Rect(310,0, 430, 100));
@@ -1150,7 +1409,7 @@ ChaosPitchShiftGUI : EffectGUI {
 
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
-			"xfade",  // label
+			"dry/wet",  // label
 			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 			{ |ez| synth.set(\xfade, ez.value) } // action
 		).valueAction_(0);
@@ -1321,7 +1580,7 @@ this.pbut(\rqs);
 
 controls[\xfade] = EZSlider( w,         // parent
 slbounds,    // bounds
-"xfade",  // label
+"dry/wet",  // label
 ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 { |ez| synth.set(\xfade, ez.value) } // action
 ).valueAction_(0);
@@ -1348,8 +1607,6 @@ GainLimiterGUI : EffectGUI {
 	init {|exepath, preset, autopreset|
 		super.init(exepath);
 
-		midisetup = [[\gain, 16], [\limiter, 17]]; // control, MIDI effect channel
-
 		synthdef = 	SynthDef(\gain, {|in=0, out=0, gain=1, limit=1, xfade=1|
 			var bus_signal, in_signal;
 			in_signal = In.ar(in, 2) * gain;
@@ -1358,6 +1615,7 @@ GainLimiterGUI : EffectGUI {
 			SendPeakRMS.kr(bus_signal, 10, 3, '/gainoutlvl'); // to monitor incoming feedback signal
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
 		}).add;
 
 		super.gui("Gain_Limiter", 430@70); // init super gui w
@@ -1435,8 +1693,10 @@ DelayGUI : EffectGUI {
 			var bus_signal, in_signal;
 			in_signal = In.ar(in, 2);
 			bus_signal = CombL.ar(in_signal, maxdelaytime: 2.5, delaytime: delt, decaytime: dect);
+			bus_signal = LeakDC.ar(bus_signal); //Large decay times are sensitive to DC bias, so use a LeakDC
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
 		}).add;
 
 		super.gui("Delay", Rect(310,0, 430, 100));
@@ -1459,7 +1719,7 @@ DelayGUI : EffectGUI {
 		controls[\dect] = EZSlider( w,         // parent
 			slbounds,    // bounds
 			"decay",  // label
-			ControlSpec(0.01, 10, \lin, 0.01, 2),     // controlSpec
+			ControlSpec(-50, 50, \lin, 0.01, 2),     // controlSpec
 			{ |ez| synth.set(\dect, ez.value) } // action
 		);
 		controls[\dect].numberView.maxDecimals = 3 ;
@@ -1467,7 +1727,7 @@ DelayGUI : EffectGUI {
 
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
-			"xfade",  // label
+			"dry/wet",  // label
 			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 			{ |ez| synth.set(\xfade, ez.value) } // action
 		).valueAction_(0);
@@ -1506,6 +1766,7 @@ FreeverbGUI : EffectGUI {
 			bus_signal = FreeVerb2.ar(in_signal[0], in_signal[1], mix, room, damp);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
 		}).add;
 
 		super.gui("Freeverb", Rect(310,0, 430, 100));
@@ -1536,7 +1797,7 @@ FreeverbGUI : EffectGUI {
 
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
-			"xfade",  // label
+			"dry/wet",  // label
 			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 			{ |ez| synth.set(\xfade, ez.value) } // action
 		).valueAction_(0);
@@ -1569,6 +1830,7 @@ GVerbGUI : EffectGUI {
 			bus_signal = GVerb.ar(in_signal, roomsize, revtime, damping, inputbw, spread, 1, earlyreflevel, taillevel, maxroomsize);
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
 		}).add;
 
 		super.gui("GVerb", Rect(310,0, 430, 250));
@@ -1660,7 +1922,7 @@ GVerbGUI : EffectGUI {
 
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
-			"xfade",  // label
+			"dry/wet",  // label
 			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 			{ |ez| synth.set(\xfade, ez.value) } // action
 		).valueAction_(0);
@@ -1676,6 +1938,251 @@ GVerbGUI : EffectGUI {
 	}
 
 }
+
+PitchCorrection : EffectGUI {
+	var button;
+	*new {|exepath, preset=\default, autopreset|
+		^super.new.init(exepath, preset, autopreset);
+	}
+
+	init {|exepath, preset, autopreset|
+		super.init(exepath);
+
+		// adapted from greyk47
+		// @ https://www.reddit.com/r/supercollider/comments/c9wv9k/vocoders_and_autotune_devices_in_supercollider/
+		synthdef = SynthDef(\correct, {|in=0, out=0, xfade=0, degrees= #[ 0, 2, 3, 5, 7, 8, 10 ]|
+			var freq, has_freq, tunedfreq=1;
+			var bus_signal, in_signal;
+			var scale = degrees;
+			var scale_length = scale.size;
+			var notes_in_octave = 12;
+			var analyzed_midinote, analyzed_octave, analyzed_degree, scale_degree_index, scale_degree, correct_note, pitch_ratio;
+
+			in_signal = In.ar(in, 2);
+			#freq, has_freq = Pitch.kr(Mix(in_signal));
+
+			analyzed_midinote = freq.cpsmidi.round;
+			analyzed_octave = (analyzed_midinote / notes_in_octave).floor;
+			analyzed_degree = analyzed_midinote % notes_in_octave;
+			scale_degree_index = ((analyzed_degree / notes_in_octave) * scale_length).round;
+			scale_degree = Select.kr(scale_degree_index, scale);
+			correct_note = (analyzed_octave * notes_in_octave) + scale_degree;
+			pitch_ratio = correct_note.midicps / freq;
+
+			bus_signal = PitchShift.ar(in_signal,
+				windowSize: 0.2,
+				pitchRatio: pitch_ratio,
+				pitchDispersion: 0.05,
+				timeDispersion: 0.05
+			);
+			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
+			//XOut.ar(out, xfade, bus_signal);
+			Out.ar(out, bus_signal);
+		}).add;
+
+		super.gui("Pitch Correction", Rect(310,0, 310, 50));
+
+		controls[\auto].visible(false); //quick hack. it should be visible = true
+		controls[\midi].visible(false);
+
+
+		controls[\degrees] = TextField(w, 200@20)
+		.string_(Scale.major.degrees.asString)
+		.action_({|field|
+			field.value.compile.value.class.postln;
+			synth.set(\degrees, field.value.compile.value)
+		})
+	}
+}
+
+
+
+NoiseRepellentGUI : EffectGUI {
+	var button;
+	*new {|exepath, preset=\default, autopreset|
+		^super.new.init(exepath, preset, autopreset);
+	}
+
+	init {|exepath, preset, autopreset|
+		super.init(exepath);
+
+		midisetup[\controls].addAll( [ [\reductionAmount, 0], [\noiseRescale, 1], [\whiteningFactor, 2], [\boost, 3] ] );
+		midisetup[\buttons].addAll( [ [\learn, 43], [\smoothing, 44], [\trans, 42], [\invert, 41] ]); // control, MIDI effect channel
+
+		//wraps https://github.com/JordanHendersonMusic/NoiseRepellent-supercollider
+		synthdef = SynthDef(\noiserepellent, {|in=0, out=0, boost=1, learn=0, reductionAmount=40, smoothingFactor=0, noiseRescale=0.2,
+			isTransientProtected=1, whiteningFactor=0, invert=0|
+			var bus_signal, in_signal;
+			in_signal = In.ar(in, 2);
+			bus_signal = NoiseRepellent.ar(
+				input: in_signal,
+				learner: NRAverage(\isLearning.kr(0)), // off by default
+				reductionAmount: reductionAmount,
+				smoothingFactor: smoothingFactor,
+				noiseRescale: noiseRescale,
+				isTransientProtected: isTransientProtected,
+				whiteningFactor: whiteningFactor,
+				invert: invert
+			);
+			//bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
+			ReplaceOut.ar(out, bus_signal*boost);
+			//Out.ar(out, bus_signal*boost);
+		}).add;
+
+		super.gui("Noise Repellent GUI", Rect(310,0, 310, 135));
+
+		//controls[\auto].visible(false); //quick hack. it should be visible = true
+		//controls[\midi].visible(false);
+
+		controls[\learn] = Button(w, 72@20)
+		.states_([
+			["learn", Color.white, Color.black],
+			["learn", Color.black, Color.red]
+		])
+		.action_({ arg bu;
+			synth.set(\isLearning, bu.value)
+		});
+
+		controls[\smoothing] = Button(w, 72@20)
+		.states_([
+			["smoothing", Color.white, Color.black],
+			["smoothing", Color.black, Color.red],
+		])
+		.action_({ arg bu;
+			synth.set(\smoothingFactor, bu.value)
+		});
+
+		controls[\trans] = Button(w, 72@20)
+		.states_([
+			["transProtect", Color.white, Color.black],
+			["transProtect", Color.black, Color.red],
+		])
+		.action_({ arg bu;
+			synth.set(\isTransientProtected, bu.value)
+		});
+
+		controls[\invert] = Button(w, 72@20)
+		.states_([
+			["invert", Color.white, Color.black],
+			["invert", Color.black, Color.red],
+		])
+		.action_({ arg bu;
+			synth.set(\invert, bu.value)
+		});
+
+		order.add(\reductionAmount);
+		controls[\reductionAmount] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"reduction",  // label
+			ControlSpec(0, 40, \lin, 0.5, 40),     // controlSpec
+			{ |ez| synth.set(\reductionAmount, ez.value) } // action
+		).valueAction_(40);
+		this.pbut(\reductionAmount);
+
+		order.add(\noiseRescale);
+		controls[\noiseRescale] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"rescale",  // label
+			ControlSpec(-1, 1, \lin, 0.1, 0.2),     // controlSpec
+			{ |ez| synth.set(\noiseRescale, ez.value) } // action
+		).valueAction_(0.2);
+		this.pbut(\noiseRescale);
+
+		order.add(\whiteningFactor);
+		controls[\whiteningFactor] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"whitening",  // label
+			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
+			{ |ez| synth.set(\whiteningFactor, ez.value) } // action
+		).valueAction_(0);
+		this.pbut(\whiteningFactor);
+
+
+		controls[\boost] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"boost",  // label
+			ControlSpec(1, 10, \lin, 0.1, 1),     // controlSpec
+			{ |ez| synth.set(\boost, ez.value) } // action
+		).valueAction_(1);
+		this.pbut(\boost);
+	}
+}
+
+
+
+One2Many : EffectGUI {
+	var button;
+	*new {|exepath, preset=\default, autopreset|
+		^super.new.init(exepath, preset, autopreset);
+	}
+
+	init {|exepath, preset, autopreset|
+		super.init(exepath);
+		//midisetup = [[\freq, 23]];
+
+		synthdef = SynthDef(\one2many, {|in=0, out= #[1,0,0,0,0,0,0,0,0,0,0,0,0,0,0], amp=0|
+			var signal = In.ar(in, 1) * amp; //amp mutes
+			signal = Limiter.ar(signal);
+			out.asArray.size.do{|i| Out.ar(i, signal * out[i])}; // route to active outs
+		}).add;
+
+		super.gui("One2Many", Rect(310,0, 310, 67));
+
+		//controls[\out].postln;
+
+		controls[\out].visible = false;
+		controls[\out].destroy; // get rid of the out in this case
+
+		15.do{|i|
+			controls[\but++i] = Button(w, 18@20)
+			.states_([
+				[i.asString, Color.black, Color.red],
+				[i.asString, Color.white, Color.black],
+			])
+			.action_({ arg bu;
+				synth.set(\out, Array.fill(15, {|i| controls[\but++i].value.asBoolean.not.asInteger })) //not the best code I guess
+			})
+			.value_(1);
+		};
+
+		controls[\onoff] = Button(w, 300@20)
+		.states_([
+			["mute", Color.black, Color.red],
+			["mute", Color.white, Color.black],
+		])
+		.action_({ arg bu;
+			synth.set(\amp, bu.value) //mute
+		});
+
+		if (preset.isNil.not, { // not loading a preset file by default
+			super.preset( w.name, preset ); // try to read and apply the default preset
+		});
+
+		if (autopreset.isNil.not, {
+			{ this.auto(autopreset) }.defer(1) // not in a hurry
+		});
+	}
+
+	go {|flag|
+		{ controls[\onoff].valueAction_(flag) }.defer
+	}
+
+	audio {|argarr=#[]|
+		Server.default.waitForBoot{
+			try {
+				synth.free;
+				synthdef.load;
+				Server.default.sync;
+				Server.default.bind {
+					synth = Synth.head(Server.default, synthdef.name, argarr);
+				};
+				Server.default.sync;
+				("run"+synth.defName+"synth").postln;
+			}{|er| ["error starting audio", er].postln};
+		}
+	}
+}
+
 
 
 M2stGUI : EffectGUI {
@@ -1718,12 +2225,14 @@ M2stGUI : EffectGUI {
 
 	audio {|argarr=#[]|
 		Server.default.waitForBoot{
-			synth.free;
-			synthdef.load;
-			Server.default.sync;
-			synth = Synth.head(Server.default, synthdef.name, argarr);
-			Server.default.sync;
-			("run"+synth.defName+"synth").postln;
+			try{
+				synth.free;
+				synthdef.load;
+				Server.default.sync;
+				synth = Synth.head(Server.default, synthdef.name, argarr);
+				Server.default.sync;
+				("run"+synth.defName+"synth").postln;
+			}{|er| ["error starting audio", er].postln};
 		}
 	}
 }
@@ -1837,6 +2346,8 @@ Mirror : EffectGUI {
 		("freeing").postln;
 		listener.free;
 		recorder.free;
+		OSCdef(\mirrorsilenceOSCdef).clear;
+		OSCdef(\mirrorsilenceOSCdef).free;
 
 		recbufs.collect(_.free);
 		players.collect(_.free);
@@ -1890,13 +2401,14 @@ Mirror : EffectGUI {
 			///////////////////////
 
 			//delay = Synth(\tempdelay, [\in, in, \out, delaybus, \amp, amp]);
-
-			listener = Synth.tail(Server.default, \sil_listener, [
-				\in, in,
-				\silen_thres, thr,// usually you just need to tweak this parameter
-				\falltime, 0.25,
-				\checktime, 60,
-			]);
+			Server.default.bind {
+				listener = Synth.tail(Server.default, \sil_listener, [
+					\in, in,
+					\silen_thres, thr,// usually you just need to tweak this parameter
+					\falltime, 0.25,
+					\checktime, 60,
+				]);
+			};
 
 			// silence
 			OSCdef(\mirrorsilenceOSCdef).clear;
@@ -2026,6 +2538,8 @@ Shooter : EffectGUI {
 	close {
 		("freeing").postln;
 		synth.free;
+		OSCdef(\shootonsetOSCdef).clear;
+		OSCdef(\shootonsetOSCdef).free;
 
 		players.collect(_.free);
 		super.close;
@@ -2035,6 +2549,7 @@ Shooter : EffectGUI {
 		};
 		~ehu_effects.remove(this)
 	}
+
 
 	audio {
 		Server.default.waitForBoot{
@@ -2081,8 +2596,10 @@ Shooter : EffectGUI {
 
 				if (buffer.notNil, {
 					//try { players[index].free };
-					players.put(index, Synth(\ehuplayerbasic, [\out, out, \bufnum, buffer.bufnum,
-						\rate, 1, \amp, amp * msg[3]]));
+					Server.default.bind {
+						players.put(index, Synth(\ehuplayerbasic, [\out, out, \bufnum, buffer.bufnum,
+							\rate, 1, \amp, amp * msg[3]]));
+					};
 					index = index + 1;
 					if (index >= players.size, {index=0})
 				});
@@ -2166,8 +2683,10 @@ BuffersGUI : EffectGUI {
 
 			if (buffer.notNil, {
 				//try { players[index].free };
-				players.add( Synth(\ehuplayerbasic, [\out, out, \bufnum, buffer.bufnum,
-					\rate, 1, \amp, amp ]) );
+				Server.default.bind {
+					players.add( Synth(\ehuplayerbasic, [\out, out, \bufnum, buffer.bufnum,
+						\rate, 1, \amp, amp ]) );
+				};
 				/*players.put(index, Synth(\ehuplayerbasic, [\out, out, \bufnum, buffer.bufnum,
 				\rate, 1, \amp, amp ]));
 				index = index + 1;
@@ -2237,8 +2756,10 @@ BuffersGUI : EffectGUI {
 
 						if (buffer.notNil, {
 							//try { players[index].free };
-							players.add(Synth(\ehuplayerbasic, [\out, out, \bufnum, buffer.bufnum,
-								\rate, 1, \amp, amp ]));
+							Server.default.bind {
+								players.add(Synth(\ehuplayerbasic, [\out, out, \bufnum, buffer.bufnum,
+									\rate, 1, \amp, amp ]));
+							};
 							/*							players.put(index, Synth(\ehuplayerbasic, [\out, out, \bufnum, buffer.bufnum,
 							\rate, 1, \amp, amp ]));
 							index = index + 1;
@@ -2325,6 +2846,7 @@ JPverbGUI : EffectGUI {
 
 			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
 			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
 		}).add;
 
 		super.gui("JPverb", Rect(310,0, 430, 300));
@@ -2445,7 +2967,7 @@ JPverbGUI : EffectGUI {
 
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
-			"xfade",  // label
+			"dry/wet",  // label
 			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
 			{ |ez| synth.set(\xfade, ez.value) } // action
 		).valueAction_(0);
@@ -2464,5 +2986,249 @@ JPverbGUI : EffectGUI {
 
 
 
+DetectorGUI : EffectGUI {
+	var button;
+	*new {|exepath, preset=\default, autopreset|
+		^super.new.init(exepath, preset, autopreset);
+	}
 
+	init {|exepath, preset, autopreset|
+		super.init(exepath);
+		//midisetup = [[\freq, 23]];
+
+		synthdef = SynthDef(\ampfollow, {|in=3, out=25|
+			var amp = Amplitude.ar(In.ar(in, 1));
+			Out.ar(out, amp);
+		}).add;
+
+		super.gui("Amp follower", Rect(310,0, 310, 45));
+
+		controls[\onoff] = Button(w, 300@20)
+		.states_([
+			["mute", Color.black, Color.red],
+			["mute", Color.white, Color.black],
+		])
+		.action_({ arg bu;
+			synth.set(\ampfollow, bu.value) //  THIS IS WRONG
+		});
+
+		if (preset.isNil.not, { // not loading a preset file by default
+			super.preset( w.name, preset ); // try to read and apply the default preset
+		});
+
+		if (autopreset.isNil.not, {
+			{ this.auto(autopreset) }.defer(1) // not in a hurry
+		});
+	}
+
+	go {|flag|
+		{ controls[\onoff].valueAction_(flag) }.defer
+	}
+
+	/*	audio {|argarr=#[]|
+	Server.default.waitForBoot{
+	synth.free;
+	synthdef.load;
+	Server.default.sync;
+	synth = Synth.head(Server.default, synthdef.name, argarr);
+	Server.default.sync;
+	("run"+synth.defName+"synth").postln;
+	}
+	}*/
+}
+
+
+
+
+FollowerSynth : EffectGUI {
+	var button;
+	*new {|exepath, preset=\default, autopreset|
+		^super.new.init(exepath, preset, autopreset);
+	}
+
+	init {|exepath, preset, autopreset|
+		super.init(exepath);
+
+		//synth adapted from \organReed by Nathan Ho aka Snappizz"
+		synthdef = SynthDef(\pitchfollower, {
+			arg
+			//Standard Values
+			in=2, out = 0, pan = 0, freq = 440, amp = 0.3, gate = 1, att = 0.3, rel = 0.3,
+			//Depth and Rate Controls (pwmDepth and amDepth range from 0 to 1)
+			ranDepth = 0.04, pwmRate = 0.06, pwmDepth = 0.1, amDepth = 0.05, amRate=5,
+			//Other Controls
+			nyquist = 18000, fHarmonic = 0.82, fFreq = 2442, rq = 0.3, hiFreq = 1200, hirs = 1, hidb = 1;
+			var snd, env, hasf, insignal;
+
+			var freqX=440, signal;
+			insignal = In.ar(in, 1);
+			#freqX, hasf = Pitch.kr(insignal);
+			freqX = freqX.clip(20, 500);
+
+			// The same envelope controls both the resonant freq and the amplitude
+			env = Env.asr(
+				attackTime: att,
+				sustainLevel: amp,
+				releaseTime: rel).ar(gate: gate, doneAction: 2);
+			// pulse with modulating width
+			snd = Pulse.ar(
+				freq: TRand.ar(lo: 2.pow(-1 * ranDepth), hi: 2.pow(ranDepth), trig: gate) * freqX,
+				width: LFNoise1.kr(freq: pwmRate, mul: pwmDepth).range(0, 1),
+				mul: 0.0625);  //Incereasing this lessens the impact of the BPF
+			// add a little "grit" to the reed
+			//original used
+			//snd = Disintegrator.ar(snd, 0.5, 0.7);
+			snd = Latch.ar(snd, Impulse.ar(nyquist * 2));
+			// a little ebb and flow in volume
+			snd = snd * LFNoise2.kr(freq: amRate).range((1 - amDepth), 1);
+			//Filtering (BHiShelf intensifies the buzzing)
+			snd = snd + BPF.ar(in: snd, freq: env.linexp(0, amp, fFreq * fHarmonic, fFreq), rq: rq);
+			snd = BHiShelf.ar(in: snd, freq: hiFreq, rs: hirs, db: hidb);
+			//Output
+			snd = Mix.ar(snd * env *1.1 * amp);
+			Out.ar(out, Pan2.ar(snd, pan));
+
+		}).add;
+
+		super.gui("FollowerSynth", Rect(310,0, 310, 155));
+
+		//controls[\auto].visible(false); //quick hack. it should be visible = true
+		//controls[\midi].visible(false);
+
+		order.add(\ranDepth);
+		controls[\ranDepth] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			\ranDepth,  // label
+			ControlSpec(0, 1, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\ranDepth, ez.value) } // action
+		);
+		//controls[\lowcut].numberView.maxDecimals = 3 ;
+		this.pbut(\ranDepth);
+
+		order.add(\pwmRate);
+		controls[\pwmRate] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			\pwmRate,  // label
+			ControlSpec(0, 1, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\pwmRate, ez.value) } // action
+		);
+		//controls[\lowcut].numberView.maxDecimals = 3 ;
+		this.pbut(\pwmRate);
+
+		order.add(\pwmDepth);
+		controls[\pwmDepth] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			\pwmDepth,  // label
+			ControlSpec(0, 1, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\pwmDepth, ez.value) } // action
+		);
+		//controls[\lowcut].numberView.maxDecimals = 3 ;
+		this.pbut(\pwmDepth);
+
+		order.add(\amDepth);
+		controls[\amDepth] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			\amDepth,  // label
+			ControlSpec(0, 1, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\amDepth, ez.value) } // action
+		);
+		//controls[\lowcut].numberView.maxDecimals = 3 ;
+		this.pbut(\amDepth);
+
+		order.add(\amRate);
+		controls[\amRate] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			\amRate,  // label
+			ControlSpec(0, 100, \lin, 0.001, 5),     // controlSpec
+			{ |ez| synth.set(\amRate, ez.value) } // action
+		);
+		//controls[\lowcut].numberView.maxDecimals = 3 ;
+		this.pbut(\amRate);
+
+
+		order.add(\amp);
+		controls[\amp] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			\amp,  // label
+			ControlSpec(0.01, 1, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\amp, ez.value) } // action
+		);
+		//controls[\lowcut].numberView.maxDecimals = 3 ;
+		this.pbut(\amp);
+
+
+	}
+}
+
+
+
+
+
+////////////////////////////////////////////////
+// TO BE DONE
+////////////////////////////////////////////////
+EQGUI : EffectGUI {
+
+	*new {|exepath, preset=\default, autopreset|
+		^super.new.init(exepath, preset, autopreset);
+	}
+
+	init {|exepath, preset, autopreset|
+		super.init(exepath);
+
+		synthdef = SynthDef(\simpleeq, {|in=0, out=0, hia=1, mia=1, loa=1, xfade= 0|
+			var bus_signal, in_signal;
+			in_signal= In.ar(in, 2) ;
+			bus_signal = HPF.ar(in_signal, 3000, mul:hia);
+			bus_signal = BPF.ar(in_signal, 1000, mul:mia);
+			bus_signal = LPF.ar(in_signal, 70, mul:loa);
+
+			bus_signal = (bus_signal * xfade) + (in_signal * (1 - xfade));
+			Out.ar(out, bus_signal);
+			//XOut.ar(out, xfade, bus_signal);
+		});
+
+		super.gui("Simpleeq", Rect(310,320, 430, 140)); // init super gui w
+
+		w.view.decorator.nextLine;
+
+		controls[\hilevel] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"hi",  // label
+			ControlSpec(0, 2, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\hia, ez.value) } // action
+		);
+		this.pbut(\hilevel);
+		controls[\midlevel] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"mid",  // label
+			ControlSpec(0, 2, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\mia, ez.value) } // action
+		);
+		this.pbut(\midlevel);
+		controls[\lowlevel] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"low",  // label
+			ControlSpec(0, 2, \lin, 0.001, 1),     // controlSpec
+			{ |ez| synth.set(\loa, ez.value) } // action
+		);
+		this.pbut(\lowlevel);
+
+		controls[\xfade] = EZSlider( w,         // parent
+			slbounds,    // bounds
+			"dry/wet",  // label
+			ControlSpec(0, 1, \lin, 0.01, 0),     // controlSpec
+			{ |ez| synth.set(\xfade, ez.value) } // action
+		).valueAction_(0);
+		this.pbut(\xfade);
+
+		if (preset.isNil.not, { // not loading a preset file by default
+			super.preset( w.name, preset ); // try to read and apply the default preset
+		});
+
+		if (autopreset.isNil.not, {
+			{ this.auto(autopreset) }.defer(1) // not in a hurry
+		});
+	}
+}
 

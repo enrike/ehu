@@ -167,8 +167,8 @@ t.start
 
 
 (
-~mel =  [41, 39, 42.5];
-~times = [13, 2, 19];
+~mel = [45.2,48, 46.5];//
+~times = [1, 7.1, 9.5];
 t = Task({
 	var notes=Array.new(6), base=64, time=0;
 	inf.do({ arg i;
@@ -198,3 +198,51 @@ t.start
 )
 t.stop
 
+
+
+(
+t = Task({
+	var base=30;
+	inf.do({ arg i;
+		f.scramble;
+		10.rand.wait;
+	});
+});
+)
+
+
+( // old
+t = Task({
+	~mel = [10.1, 10.9, 19];//
+	~mel = [10.1, 11];
+	//~chord = [ 0, 6, 10, 15, 22, 24 ];
+	~chord = [0, 6.1, 10, 15.2, 22, 24 ]; // chord
+	~times = [1, 12.1, 19.5];
+	inf.do({ arg i;
+		//~chord = [0, 0.1, 0.15, 0.25, 0.5 ]; // chord
+		{f.chord(~mel.choose+~chord.scramble )}.defer;
+		~times.choose.wait;
+	});
+});
+t.start
+)
+
+
+
+
+
+(
+~chord=[ 40, 45, 50, 57, 60, 65 ]-32;
+~chord=[0, 6.1, 10, 15.2, 22, 24 ]+40;
+~times = [14,5];
+~mel = [0, 0.1, 12, 3];//
+t = Task({
+	inf.do({ arg i;
+		//~chord = [0, 0.1, 0.15, 0.25, 0.5 ]; // chord
+		{f.chord(~mel.choose+~chord.scramble )}.defer;
+		~times.choose.wait;
+	});
+});
+t.start
+)
+t.stop

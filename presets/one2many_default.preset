@@ -1,0 +1,49 @@
+var o, p;
+o = [
+	Dictionary.prNew,  Array.prNew(128),  "but7",  "but6",  
+	"but4",  "but12",  "but8",  "but5",  
+	"but2",  Rect.prNew,  "but14",  "but11",  
+	"but13",  "but9",  "but0",  "but1",  
+	"but3",  "but10"
+];
+p = [
+	// Dictionary
+	0, [ array: o[1],  size: 22 ],  
+	// Array
+	1, [ nil,  nil,  'onoff',  1,  
+		'tree',  0,  o[2],  1,  
+		nil,  nil,  o[3],  1,  
+		nil,  nil,  nil,  nil,  
+		'on',  1,  o[4],  1,  
+		nil,  nil,  'in',  2,  
+		nil,  nil,  'down',  0,  
+		o[5],  1,  o[6],  1,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  o[7],  1,  
+		nil,  nil,  o[8],  1,  
+		'bounds',  o[9],  o[10],  1,  
+		o[11],  1,  o[12],  1,  
+		nil,  nil,  o[13],  1,  
+		nil,  nil,  nil,  nil,  
+		o[14],  0,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  'up',  0,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		o[15],  0,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		o[16],  1,  nil,  nil,  
+		o[17],  1,  nil,  nil,  
+		nil,  nil,  nil,  nil ],  
+	// Rect
+	9, [ left: 335.0,  top: 95.0,  
+		width: 310.0,  height: 67.0 ]
+];
+prUnarchive(o,p);

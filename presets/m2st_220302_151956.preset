@@ -1,0 +1,21 @@
+var o, p;
+o = [
+	Dictionary.prNew,  Array.prNew(32),  Rect.prNew
+];
+p = [
+	// Dictionary
+	0, [ array: o[1],  size: 8 ],  
+	// Array
+	1, [ 'out',  7,  'onoff',  0,  
+		'tree',  0,  nil,  nil,  
+		nil,  nil,  'up',  0,  
+		'bounds',  o[2],  nil,  nil,  
+		'on',  1,  nil,  nil,  
+		nil,  nil,  'in',  2,  
+		nil,  nil,  'down',  0,  
+		nil,  nil,  nil,  nil ],  
+	// Rect
+	2, [ left: 192.0,  top: 319.0,  
+		width: 305.0,  height: 46.0 ]
+];
+prUnarchive(o,p);

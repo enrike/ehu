@@ -65,6 +65,10 @@ GNeckGUI : BaseGUI {
 		SimpleButton(w,"rand",{
 			this.rand
 		});
+		SimpleButton(w,"post",{
+			chord.postln
+		});
+
 
 		w.view.decorator.nextLine;
 

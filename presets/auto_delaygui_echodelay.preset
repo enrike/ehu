@@ -1,0 +1,27 @@
+var o, p;
+o = [
+	Dictionary.prNew,  Array.prNew(32),  "delt_button",  "dect_time",  
+	"delt_time",  Array.prNew(2),  Rect.prNew,  Array.prNew(2),  
+	"dect_button"
+];
+p = [
+	// Dictionary
+	0, [ array: o[1],  size: 7 ],  
+	// Array
+	1, [ nil,  nil,  nil,  nil,  
+		o[2],  1,  o[3],  3.0,  
+		o[4],  4.0,  'dect',  o[5],  
+		'bounds',  o[6],  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		'delt',  o[7],  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		o[8],  1,  nil,  nil ],  
+	// Array
+	5, [ 5.63,  10.0 ],  
+	// Rect
+	6, [ left: 713.0,  top: 325.0,  
+		width: 400.0,  height: 66.0 ],  
+	// Array
+	7, [ 0.02,  1.08 ]
+];
+prUnarchive(o,p);

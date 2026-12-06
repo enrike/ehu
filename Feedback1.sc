@@ -27,58 +27,60 @@ Feedback1 : EffectGUI {
 		utils = List.new;//refs to GUI windows
 		levels = List.new;
 
-		midisetup = [[\gainin, 0], [\feedback, 1], [\amp, 2], [\deltime, 3],
+		midisetup[\controls] = [[\gainin, 0], [\feedback, 1], [\amp, 2], [\deltime, 3],
 			[\damp, 4], [\mod, 5], [\vol, 6]]; // control, MIDI effect channel
 
 		// BASED ON https://sccode.org/1-U by Nathaniel Virgo
-		synthdef = SynthDef(\feed, {|in=2, out=0, loop=10, gainin=0, feedback=0.02, deltime=75, revtimes=5,
-			amp=0.6, damping=1360, mod=1, vol=0.9, chord=#[ 40, 47, 52, 55, 59, 64 ], on=1|
+		Server.default.bind {
+			synthdef = SynthDef(\feed, {|in=2, out=0, loop=10, gainin=0, feedback=0.02, deltime=75, revtimes=5,
+				amp=0.6, damping=1360, mod=1, vol=0.9, chord=#[ 40, 47, 52, 55, 59, 64 ], on=1, hpf=20|
 
-			var del, minfreqs, freqs, sig, in_sig; //VARS
-			var imp, delimp;
+				var del, minfreqs, freqs, sig, in_sig; //VARS
+				var imp, delimp;
 
-			imp = Impulse.kr(10);
-			delimp = Delay1.kr(imp);
+				imp = Impulse.kr(10);
+				delimp = Delay1.kr(imp);
 
-			in_sig = ((InFeedback.ar(loop, 2) + WhiteNoise.ar(0.001!2)) * feedback) + (In.ar(in, 2) * gainin);
+				in_sig = ((InFeedback.ar(loop, 2) + WhiteNoise.ar(0.001!2)) * feedback) + (In.ar(in, 2) * gainin);
 
-			SendPeakRMS.kr(in_sig, 10, 3, '/inlvl'); // to monitor incoming feedback signal
+				SendPeakRMS.kr(in_sig, 10, 3, '/inlvl'); // to monitor incoming feedback signal
 
-			// delay due to distance from amp - I chose 0.05s, or 20Hz
-			sig = DelayN.ar(in_sig, 1/10-ControlDur.ir, 1/deltime-ControlDur.ir);
+				// delay due to distance from amp - I chose 0.05s, or 20Hz
+				sig = DelayN.ar(in_sig, 1/10-ControlDur.ir, 1/deltime-ControlDur.ir);
 
-			freqs = chord.midicps;
-			// whammy bar modulates freqs:
-			minfreqs = freqs * 0.5;
-			freqs = freqs * mod;
+				freqs = chord.midicps;
+				// whammy bar modulates freqs:
+				minfreqs = freqs * 0.5;
+				freqs = freqs * mod;
 
-			// 6 comb filters emulate the strings' resonances
-			// maxdelaytime, delaytime, decaytime
-			sig = CombN.ar(sig!6, 1/minfreqs, 1/freqs, 8).mean;
+				// 6 comb filters emulate the strings' resonances
+				// maxdelaytime, delaytime, decaytime
+				sig = CombN.ar(sig!6, 1/minfreqs, 1/freqs, 8).mean;
 
-			// a little filtering
-			sig = LPF.ar(sig, 8000);
-			sig = HPF.ar(sig * amp.lag(0.05), 80);
+				// a little filtering
+				sig = LPF.ar(sig, 8000);
+				sig = HPF.ar(sig * amp.lag(0.05), hpf);
 
-			// and some not too harsh distortion
-			sig = RLPFD.ar(sig, damping.lag(0.05) * [1, 1.1], 0.1, 0.5);
-			sig = sig + sig.mean;
+				// and some not too harsh distortion
+				sig = RLPFD.ar(sig, damping.lag(0.05) * [1, 1.1], 0.1, 0.5);
+				sig = sig + sig.mean;
 
-			// and finally a spot of reverb
-			revtimes.do { // loop rev times
-				del = 0.2.rand; // delayt and decayt
-				sig = AllpassN.ar(sig, del, del, 5);
-			};
+				// and finally a spot of reverb
+				revtimes.do { // loop rev times
+					del = 0.2.rand; // delayt and decayt
+					sig = AllpassN.ar(sig, del, del, 5);
+				};
 
-			Out.ar(loop, sig); // feedback loop before the main output
+				Out.ar(loop, sig); // feedback loop before the main output
 
-			sig = Limiter.ar(sig * vol.lag(0.05), 1);
+				sig = Limiter.ar(sig * vol.lag(0.05), 1);
+				//sig = Normalizer.ar(sig, 1, 0.01);
 
-			SendPeakRMS.kr(sig, 10, 3, '/outlvl');
+				SendPeakRMS.kr(sig, 10, 3, '/outlvl');
 
-			Out.ar(out, sig * on)
-		}).load;
-
+				Out.ar(out, sig * on)
+			}).load;
+		};
 		//Server.default.sync; // wait until synthdef is loaded
 
 		inOSCFunc = OSCFunc({|msg| {
@@ -102,15 +104,15 @@ Feedback1 : EffectGUI {
 		super.gui("Feedback unit", 430@200); // init super gui buttons
 
 
-/*		controls[\play] = Button(w, 18@18)
+		/*		controls[\play] = Button(w, 18@18)
 		.states_([
-			[">", Color.white, Color.black],
-			["||", Color.black, Color.red]
+		[">", Color.white, Color.black],
+		["||", Color.black, Color.red]
 		])
 		.action_({ arg butt;
-			if (synth.isNil.not, {
-				synth.set(\on, butt.value)
-			});
+		if (synth.isNil.not, {
+		synth.set(\on, butt.value)
+		});
 		}).value=0;*/
 
 		//StaticText(w, 40@18).string_("Tools:").resize_(3);
@@ -137,9 +139,11 @@ Feedback1 : EffectGUI {
 		.action_({ arg butt;
 			if (notchsynth.isNil, {
 				var uid = UniqueID.next;
-				notchsynth = Synth.after(synth, \autonotch,
-					[\uid, uid, \rq, 0.15, \db, -60, \lag, 0.1,
-						\in, controls[\loop].value, \out, controls[\loop].value]);
+				Server.default.bind {
+					notchsynth = Synth.after(synth, \autonotch,
+						[\uid, uid, \rq, 0.15, \db, -60, \lag, 0.1,
+							\in, controls[\loop].value, \out, controls[\loop].value]);
+				};
 				/*	notchsynth = Synth.tail(Server.default, \autonotch,
 				[\uid, uid, \rq, 0.15, \db, -60, \lag, 0.1,
 				\in, controls[\loop].value, \out, controls[\loop].value]);*/
@@ -305,7 +309,9 @@ Feedback1 : EffectGUI {
 			synth.free;
 			synthdef.load;
 			Server.default.sync;
-			synth = Synth.tail(Server.default, \feed, [\chord, chord]);
+			Server.default.bind {
+				synth = Synth.tail(Server.default, \feed, [\chord, chord]);
+			};
 			//synth.postln;
 			Server.default.sync;
 		}

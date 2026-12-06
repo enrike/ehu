@@ -34,9 +34,8 @@ BaseGUI {
 	}
 
 	gui { |name="", bounds=#[0,0, 310, 120]| // run this if you want to have open and save buttons in the window
-		name.postln;
-		name = name.replace(" ", "_").toLower;
 
+		name = name.replace(" ", "_").toLower;
 		w = Window.new(name, bounds).alwaysOnTop=true;
 		w.view.decorator = FlowLayout(w.view.bounds);
 		w.view.decorator.gap=2@2;
@@ -59,8 +58,16 @@ BaseGUI {
 		~ehuws.add(this)
 	}
 
+	loc {|x=0, y=0|
+		var dtime=0;
+		if (w.isNil, { dtime = 5 }); // not ready yet? give some time
+		{ w.bounds = Rect(x,y, w.bounds.width, w.bounds.height) }.defer(dtime)
+
+	}
+
 	preset {|name="", default=\default|
 		var thepath = "";
+
 		name = name.replace(" ", "_").toLower;
 		thepath = PathName.new(path ++ Platform.pathSeparator ++ "presets"
 			++ Platform.pathSeparator ++ name ++ "_" ++ default.asString ++ ".preset");
@@ -76,7 +83,8 @@ BaseGUI {
 	}
 
 	update {|name, value| // control widgets remotely
-		{controls[name].valueAction = value}.defer
+		//[name, value].postln;
+		{ controls[name].valueAction_(value) }.defer
 	}
 
 	save {|aname|
@@ -130,13 +138,14 @@ BaseGUI {
 					{controls[key].valueAction = value}.defer // wait for QT
 				});
 
-			}{|er| er.postln; "XXXXX".postln}
+			}{|er| er.postln; "error loading value for control".postln}
 		};
 	}
 }
 
 
 SimpleButton {
+	var but;
 	*new {|parent, label, action|
 		^super.new.init(parent, label, action);
 	}
@@ -145,11 +154,19 @@ SimpleButton {
 		var skin=GUI.skin;
 		var font = GUI.font.new(*skin.fontSpecs);
 		var w = (label.bounds(font).width + 10).max(20); // (optimalWidth + 10).max(minWidth?20)
-		Button.new(parent, w@GUI.skin.buttonHeight)
+		but = Button.new(parent, w@GUI.skin.buttonHeight)
 		.states_([
 			[label, Color.black, Color.grey(0.5, 0.2)]
 		])
 		.action_(action);
+	}
+
+	state {|flag|
+		but.value = flag
+	}
+
+	visible {|flag=true|
+		but.visible = flag
 	}
 }
 
@@ -157,12 +174,12 @@ SimpleButton {
 EffectGUI : BaseGUI {
 	var <synth, midisetup, synthdef, utils, in=0, out=0;
 
-/*		*new {|exepath=""|
+	/*		*new {|exepath=""|
 	^super.new.init(exepath);
 	}*/
 
 	init {|exepath|
-		midisetup = List.new;
+		midisetup = Dictionary[\controls -> List.new, \buttons -> List.new];
 		synthdef = SynthDef(\default, {});
 		super.init(exepath);
 
@@ -172,7 +189,7 @@ EffectGUI : BaseGUI {
 
 	close {
 		("freeing"+synth).postln;
-		synth.free;
+		try { synth.free; }{|er| ["freeing synth", er].postln};
 		super.close;
 		utils.do{|ut|
 			ut.close
@@ -207,11 +224,11 @@ EffectGUI : BaseGUI {
 			synth.set(\out, m.value);
 		}.value_(out); // default to sound in
 
-		SimpleButton(w,"midi",{
+		controls[\midi] = SimpleButton(w,"midi",{
 			this.midi(midisetup);
 		});
 
-		SimpleButton(w,"auto",{
+		controls[\auto] = SimpleButton(w,"auto",{
 			AutoGUI.new(this, path);
 		});
 
@@ -226,7 +243,9 @@ EffectGUI : BaseGUI {
 				this.audio;
 				~ehu_effects.add(this);
 			}, {
-				synth.free;
+				try{
+					synth.free;
+				};
 				synth = nil;
 				~ehu_effects.remove(this);
 				("kill"+synthdef.name+"synth").postln;
@@ -270,12 +289,16 @@ EffectGUI : BaseGUI {
 
 	audio {|argarr=#[]|
 		Server.default.waitForBoot{
-			synth.free;
-			synthdef.load;
-			Server.default.sync;
-			synth = Synth.tail(Server.default, synthdef.name, argarr);
-			Server.default.sync;
-			("run"+synth.defName+"synth").postln;
+			try{
+				synth.free;
+				synthdef.load;
+				Server.default.sync;
+				Server.default.bind {
+					synth = Synth.tail(Server.default, synthdef.name, argarr);
+				};
+				Server.default.sync;
+				("run"+synth.defName+"synth").postln;
+			}{|er| ["error starting audio", er].postln};
 		}
 	}
 
@@ -291,16 +314,47 @@ EffectGUI : BaseGUI {
 			MIDIIn.connectAll;
 			MIDIdef.freeAll;
 		});
-		setup.do{|pair, i|
-			("MIDI"+pair[1].asString+">"+pair[0].asString).postln;
+
+		"CONTROLS".postln;
+		midisetup[\controls].postln;
+		"BUTTONS".postln;
+		midisetup[\buttons].postln;
+
+		midisetup[\controls].do{|pair, i|
+			("MIDI Control"+pair[1].asString+">"+pair[0].asString).postln;
 			this.setupControl(pair[0], pair[1]);
+		};
+		midisetup[\buttons].do{|pair, i|
+			("MIDI Button"+pair[1].asString+">"+pair[0].asString).postln;
+			this.setupButton(pair[0], pair[1]);
 		}
 	}
 
-	setupControl {|control, channel|
+	on {controls[\on].valueAction_(1)}
+	off {controls[\on].valueAction_(0)}
+
+	setupHoldButton { |control, channel| // on when down, off when up
 		MIDIdef(control).free;
-		MIDIdef(control++"_r").free;
-		MIDIdef(control++"_s").free;
+		MIDIdef.cc(control, {arg ...args;
+			{
+				controls[control].valueAction_(controls[control].value.asBoolean.not.asInteger) // toogle
+			}.defer;
+		}, channel); // match cc
+	}
+
+	setupButton { |control, channel| // toogles on down
+		MIDIdef(control).free;
+		MIDIdef.cc(control, {arg ...args;
+			{
+				if (args[0] > 0, { //only down
+					controls[control].valueAction_(controls[control].value.asBoolean.not.asInteger) // toogle
+				});
+			}.defer;
+		}, channel); // match cc
+	}
+
+	setupControl {|control, channel| // sliders, knobs...
+		MIDIdef(control).free;
 
 		// sliders and knobs
 		MIDIdef.cc(control, {arg ...args;
@@ -310,30 +364,6 @@ EffectGUI : BaseGUI {
 				controls[control].valueAction_(args[0].linlin(0,127, min, max))
 			}.defer;
 		}, channel); // match cc
-
-		// R buttons random for sliders
-		MIDIdef.cc(control++"_r", {arg ...args;
-			{
-				if (args[0]==127, {
-					var min = controls[control].controlSpec.minval;
-					var max = controls[control].controlSpec.maxval;
-					controls[control].valueAction_( rrand(min.asFloat, max.asFloat) )
-				});
-			}.defer;
-		}, channel+64); // R buttons in nanokontrol
-
-		// S buttons random short jump for sliders
-		MIDIdef.cc(control++"_s", {arg ...args;
-			{
-				if (args[0]==127, {
-					var current = controls[control].value;
-					var min = controls[control].controlSpec.minval;
-					var max = controls[control].controlSpec.maxval;
-					controls[control].valueAction_( rrand(min.asFloat, max.asFloat) );
-					{controls[control].valueAction_( current )}.defer(0.2) // back after 0.2
-				});
-			}.defer;
-		}, channel+32); // R buttons in nanokontrol
 	}
 
 	read {|apath| //overwrite super.read
@@ -349,10 +379,11 @@ EffectGUI : BaseGUI {
 
 		//[\bounds, data[\bounds]].postln; //bounds
 
-		if (data[\bounds].isNil.not, {
+		if (data[\bounds].isNil.not, { // position
 			{ w.bounds = data[\bounds] }.defer; // wait for QT
 		});
 		data.removeAt(\bounds); // we are done with this
+
 		{
 			data.keysValuesDo{ |key, value|
 				[key, value].postln;

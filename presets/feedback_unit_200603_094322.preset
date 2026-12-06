@@ -1,0 +1,26 @@
+var o, p;
+o = [
+	Dictionary.prNew,  Array.prNew(64)
+];
+p = [
+	// Dictionary
+	0, [ array: o[1],  size: 13 ],  
+	// Array
+	1, [ 'notch',  1,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		'amp',  0.415,  'loop',  10,  
+		'on',  1,  'damp',  2981.0,  
+		nil,  nil,  'in',  0,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  'deltime',  173.01,  
+		'out',  0,  'vol',  0.9,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  'play',  1,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		'gainin',  0.0,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		'feedback',  0.27,  'mod',  0.987 ]
+];
+prUnarchive(o,p);

@@ -1,0 +1,29 @@
+var o, p;
+o = [
+	Dictionary.prNew,  Array.prNew(64),  Rect.prNew
+];
+p = [
+	// Dictionary
+	0, [ array: o[1],  size: 10 ],  
+	// Array
+	1, [ nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		'on',  1,  nil,  nil,  
+		'slopeAbove',  1.1,  'in',  0,  
+		'thresh',  0.948,  'xfade',  1.0,  
+		nil,  nil,  nil,  nil,  
+		'out',  0,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		'bounds',  o[2],  nil,  nil,  
+		'slopeBelow',  0.03,  'clampTime',  0.0,  
+		'relaxTime',  0.007,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil ],  
+	// Rect
+	2, [ left: 319.0,  top: 288.0,  
+		width: 430.0,  height: 155.0 ]
+];
+prUnarchive(o,p);
