@@ -221,7 +221,7 @@ IxiBox {
 
 	}
 
-	move {|delta|
+	jumpby {|delta|
 		rect = rect + delta;
 	}
 
@@ -234,7 +234,7 @@ IxiBox {
 		rect = this.newrect(x,y);
 		friends.do({|friend|
 			if (friend!=this, { // move friends with me (but not me!)
-				friend.move(rect-oldr)
+				friend.jumpby(rect-oldr)
 			})
 		})
 	}

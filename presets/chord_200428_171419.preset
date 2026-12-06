@@ -1,0 +1,46 @@
+var o, p;
+o = [
+	Dictionary.prNew,  Array.prNew(128),  "4_note",  "4_bend",  
+	"5_oct",  "6_note",  "1_bend",  "5_note",  
+	"2_oct",  "3_bend",  "5_bend",  "6_bend",  
+	"4_oct",  "1_note",  "3_note",  "6_oct",  
+	"1_oct",  "3_oct",  "2_note",  "2_bend"
+];
+p = [
+	// Dictionary
+	0, [ array: o[1],  size: 18 ],  
+	// Array
+	1, [ nil,  nil,  nil,  nil,  
+		nil,  nil,  o[2],  3,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		o[3],  0.04,  o[4],  3,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  o[5],  3,  
+		o[6],  0.06,  o[7],  3,  
+		nil,  nil,  nil,  nil,  
+		o[8],  3,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  o[9],  0.0,  
+		o[10],  -0.04,  nil,  nil,  
+		nil,  nil,  o[11],  0.08,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		o[12],  3,  o[13],  3,  
+		o[14],  3,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  o[15],  3,  
+		o[16],  3,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  o[17],  3,  
+		nil,  nil,  o[18],  3,  
+		o[19],  0.02,  nil,  nil ]
+];
+prUnarchive(o,p);

@@ -1,38 +1,40 @@
 /* FEEDBACK
 */
-f = Feedback1.new;
+f = Feedback1();
 
 
 /* EFFECTS
 // effects I use in combination with the feedback unit. some are just quick tests
 */
-AutoNotchGUI.new;
-TremoloGUI.new;
-NormalizerGUI.new;
-CompanderGUI.new;
-CompressorGUI.new;
-FreqShiftGUI.new;
-LimiterGUI.new;
-ChaosPitchShiftGUI.new;
-PitchShiftGUI.new;
-GainLimiterGUI.new;
-DelayGUI.new;
-FreeverbGUI.new;
-GVerbGUI.new;
-M2stGUI.new; // takes a mono channel and duplicates it in two channels
-Shooter.new(filepath:"/path/to/folder/with/files") // shots a sample when onset is detected. (max 5 layers at the same time)
-Mirror.new; // reverse play then incoming sound when onset is detected
-PatcherGUI.new // patches the audio from a bus into another bus
-//SoundGateGUI.new // reverse noise gate (only low noise passes)
-Chrono.new // just a GUI chronometer that counts to 59:59
+AutoNotchGUI();
+TremoloGUI();
+NormalizerGUI();
+CompanderGUI();
+CompressorGUI();
+FreqShiftGUI();
+LimiterGUI();
+PitchShiftGUI();
+ChaosPitchShiftGUI();
+PitchShiftDispersionGUI()
+GainLimiterGUI();
+DelayGUI();
+FreeverbGUI();
+GVerbGUI();
+GainGUI()
+M2stGUI(); // takes a mono channel and duplicates it in two channels
+Shooter(filepath:"/path/to/folder/with/files") // shots a sample when onset is detected. (max 5 layers at the same time)
+Mirror(); // reverse play then incoming sound when onset is detected
+PatcherGUI() // patches the audio from a bus into another bus
+//SoundGateGUI() // reverse noise gate (only low noise passes)
+Chrono() // just a GUI chronometer that counts to 59:59
 
-Launcher.new; // simple GUI to launch all effects above
+Launcher(); // simple GUI to launch all effects above
 
-ChannelEQ.new; // download and install from https://github.com/enrike/supercollider-channeleq requieres wslib and tabbed views quarks
-ChannelEQ.new(10); // you can use the loop bus value to control the internal feedback EQ
+ChannelEQ(); // download and install from https://github.com/enrike/supercollider-channeleq requieres wslib and tabbed views quarks
+ChannelEQ(10); // you can use the loop bus value to control the internal feedback EQ
 
-BufferPlayerGUI.new // play a sound file
-
+BufferPlayerGUI() // play a sound file
+One2Many()
 
 
 
@@ -41,24 +43,31 @@ GUI to control the samples located in a folder.
 It can be used together with NanoKontrol2. Each sample (up to 8) will be controlled by one control area in the NK2.
 R1 > play/stop, M1 > loop on/off, S1 > switch direction, Vol1 > amplitude, Knob1 > pitch, etc...
 */
-Pads.new("/path/to/files/*.flac", // Pads arguments
+
+/* NOTE FOR MAC USERS: you might need to pass the path without the *.flac. ony the "/path/to/files/"
+*/
+Pads("/path/to/files/*.flac", // Pads arguments
 	out:0, // buses to output the audio [0,1]
 	col:5, // how many columns the window should contain
 	size:120, // horizonal size of the button, vertical will be 0.75. pass 100@50 if you want to specify both
-	amp:1, // inital amp
+	amp:1, // inital amp. it should also take an array [0,1,0,0,1,0,0,1]
 	midif:1, // connect to nanokontrol2 MIDI controller?
-	loop:0,  // init loop state
+	loop:0,  // init loop state. it should also take an array [0,1,0,0,1,0,0,1]
 	tail:0, // addToTail the synth or not
 	nk2:[0,3,5], // nanokontrol2 asign which control will be linked to which sample. eg [0,3,5], first sound > control number 0, second sound control number 3
 	randmode:0, // 1 will create a single button that will trigger random samples from the path
-	mode:0 // 0 button click will on/off, 1 button click will on/on
+	mode:0, // 0 on/off switch, 1 trigger, 2 layers sounds. 3 click on / release off.
+	pitchlock: 0, // disable pitch knob. avoid unwanted pitch changes. it should also take an array [0,1,0,0,1,0,0,1]
 )
 
-p=Pads.new("/path/to/files/*.flac")
+Pads("/path/to/files/*.flac", randmode:1) // single button triggers random samples from path
+Pads("/path/to/files/*.flac", mode:0)
+
+p=Pads("/path/to/files/*.flac")
 p.play(0,2) // will play pad 0 and 2. you must wait until the Pad has been propely initiated to run this
 p.stop(3,4)
 
-
+PadsLauncher()
 
 
 // PRESET SYSTEM.
@@ -68,17 +77,17 @@ When the window opens it tries to load a prest named "presets/EFFECTNAME_default
 they can be loaded like this too:
 */
 
-CompanderGUI.new(preset:"201024_182949"); // will load "presets/compander_201024_182949.preset"
-GainLimiterGUI.new(preset:"201024_160150"); // will load "presets/gainlimiter_201024_160150.preset". Beware the missing capitals
+CompanderGUI(preset:"201024_182949"); // will load "presets/compander_201024_182949.preset"
+GainLimiterGUI(preset:"201024_160150"); // will load "presets/gainlimiter_201024_160150.preset". Beware the missing capitals
 
 // presets + defer
 ( // if you use defer you must pass the ref to nowExecutingPath to find the presets folder
 x = thisProcess.nowExecutingPath.dirname;
 {
-	CompanderGUI.new(exepath:x, preset:"201024_182949"); //make sure the presets are there
-	AutoNotchGUI.new(exepath:x, preset:"201026_122236");
-	ChannelEQ.new;
-	GainLimiterGUI.new(exepath:x, preset:"201026_122001");
+	CompanderGUI(exepath:x, preset:"201024_182949"); //make sure the presets are there
+	AutoNotchGUI(exepath:x, preset:"201026_122236");
+	ChannelEQ();
+	GainLimiterGUI(exepath:x, preset:"201026_122001");
 }.defer(3); // for instance
 )
 
@@ -87,7 +96,7 @@ x = thisProcess.nowExecutingPath.dirname;
 // AUTO system and auto presets
 /* auto button just opens a window that allows to set each slider to a rand variable every N secs. Presets can be saved and also set on initialization. This below should open Feedback and its auto window with the default auto preset
 */
-Feedback1.new(autopreset:"default");
+Feedback1(autopreset:"default");
 
 
 // save ALL open window's current state at the same time
@@ -96,3 +105,8 @@ Feedback1.new(autopreset:"default");
 ~ehuws.collect(_.save("bigmuff")) // will save the presets under "bigmuff" tag instead of inserting the date-time stamp
 
 
+// controlling from code
+/* The GUI widgets can be controlled from code. Widget names can be checked in the code Effects.sc in the controls List. eg controls[\delt]
+*/
+d = DelayGUI();
+d.update(\delt, 1.0.rand) // name of the widget, value

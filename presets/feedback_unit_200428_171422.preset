@@ -1,0 +1,42 @@
+var o, p;
+o = [
+	Dictionary.prNew,  Array.prNew(128)
+];
+p = [
+	// Dictionary
+	0, [ array: o[1],  size: 20 ],  
+	// Array
+	1, [ nil,  nil,  nil,  nil,  
+		nil,  nil,  'tremolo',  60.0,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  'loop',  10,  
+		'on',  1,  'damp',  9491.0,  
+		'slopeAbove',  1.16,  'in',  2,  
+		'thresh',  0.513,  nil,  nil,  
+		nil,  nil,  'deltime',  124.567,  
+		'out',  0,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		'slopeBelow',  -0.42,  'clampTime',  0.005,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		'feedback',  0.325,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		'amp',  0.249,  nil,  nil,  
+		'norm',  0.152,  nil,  nil,  
+		nil,  nil,  'drywet',  0.69,  
+		'normlvl',  -0.04,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  'vol',  0.727,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		'gainin',  0.0,  'relaxTime',  0.01,  
+		nil,  nil,  nil,  nil,  
+		nil,  nil,  'mod',  0.998 ]
+];
+prUnarchive(o,p);

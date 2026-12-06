@@ -91,10 +91,6 @@ AutoGUI : BaseGUI {
 
 		this.gui("Auto"+main.class, Rect(430,0, 400, 22+(main.order.size*22)));
 
-		w.onClose = {
-			auto.kill;
-		};
-
 
 		StaticText(w, Rect(0,0, 40, 15)).string="  Rand:";
 
@@ -186,11 +182,7 @@ AutoGUI : BaseGUI {
 				});
 
 				SimpleButton(w,"rr",{
-					var rmin = controls[name.asSymbol].controlSpec.clipLo.asFloat;
-					var rmax = controls[name.asSymbol].controlSpec.clipHi.asFloat;
-					var min = rrand(rmin, rmax);
-					var max = min + rrand(min, rmax);
-					controls[name.asSymbol].valueAction = [min, max]
+					this.randrange(controls[name.asSymbol])
 				});
 			})
 		};
@@ -207,14 +199,15 @@ AutoGUI : BaseGUI {
 	}
 	randsliders{
 		controls.do{|control|
-			if (control.isKindOf(EZRanger), {
-				var rmin = control.controlSpec.clipLo.asFloat;
-				var rmax = control.controlSpec.clipHi.asFloat;
-				var min = rrand(rmin, rmax);
-				var max = min + rrand(min, rmax);
-				control.valueAction = [min, max]
-			})
+			if (control.isKindOf(EZRanger), { this.randrange(control) })
 		}
+	}
+	randrange {|control| // random [min, max] range inside the control's spec
+		var rmin = control.controlSpec.clipLo.asFloat;
+		var rmax = control.controlSpec.clipHi.asFloat;
+		var min = rrand(rmin, rmax);
+		var max = rrand(min, rmax);
+		control.valueAction = [min, max]
 	}
 	randtimes{
 		controls.do{|control|
@@ -226,15 +219,16 @@ AutoGUI : BaseGUI {
 
 	reset {
 		controls.do{|control|
-			if (control.isKindOf(EZNumber), {
-				control.valueAction = 1
-			}, {
+			case
+			{ control.isKindOf(EZNumber) } { control.valueAction = 1 }
+			{ control.isKindOf(EZRanger) } {
 				control.valueAction = [control.controlSpec.clipLo, control.controlSpec.clipHi]
-			})
+			}; // play buttons are left alone
 		}
 	}
 
 	close {
-		w.close
+		auto.kill;
+		super.close; // also removes the window from ~ehuws
 	}
 }

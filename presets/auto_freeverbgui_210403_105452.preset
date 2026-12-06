@@ -1,0 +1,26 @@
+var o, p;
+o = [
+	Dictionary.prNew,  Array.prNew(32),  "damp_time",  Rect.prNew,  
+	Array.prNew(2),  Array.prNew(2),  "room_time"
+];
+p = [
+	// Dictionary
+	0, [ array: o[1],  size: 5 ],  
+	// Array
+	1, [ nil,  nil,  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		o[2],  1.0,  nil,  nil,  
+		'bounds',  o[3],  'room',  o[4],  
+		'damp',  o[5],  nil,  nil,  
+		nil,  nil,  nil,  nil,  
+		o[6],  1.0,  nil,  nil,  
+		nil,  nil,  nil,  nil ],  
+	// Rect
+	3, [ left: 541.0,  top: 187.0,  
+		width: 400.0,  height: 66.0 ],  
+	// Array
+	4, [ 0.42857142857143,  1.0 ],  
+	// Array
+	5, [ 0.0,  1.0 ]
+];
+prUnarchive(o,p);
