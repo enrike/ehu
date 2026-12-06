@@ -173,6 +173,7 @@ EffectGUI : BaseGUI {
 	close {
 		("freeing"+synth).postln;
 		synth.free;
+		synth = nil; // close can be called twice (by us and by the window's onClose)
 		super.close;
 		utils.do{|ut|
 			ut.close
@@ -180,11 +181,12 @@ EffectGUI : BaseGUI {
 		~ehu_effects.remove(this)
 	}
 
-	pbut {|controlname|
+	pbut {|controlname| // opens a window to draw how the control changes over time
 		SimpleButton(w,"p",{
-			ParamWinGUI.new(path:path, name:controls[controlname].label, func:{|data|
-				controls[controlname].valueAction = controls[controlname].controlSpec.map(data.asFloat);
-			} );
+			ParamWinNew.new(controls[controlname].label.asString, ControlSpec(0, 1), presetspath:path,
+				func:{|data| // data goes 0-1
+					controls[controlname].valueAction = controls[controlname].controlSpec.map(data.asFloat);
+			});
 		});
 	}
 
@@ -212,7 +214,7 @@ EffectGUI : BaseGUI {
 		});
 
 		SimpleButton(w,"auto",{
-			AutoGUI.new(this, path);
+			utils.add( AutoGUI.new(this, path) ); // keep a ref so it gets closed with the effect
 		});
 
 		controls[\on] = Button(w, 22@18)
@@ -235,37 +237,43 @@ EffectGUI : BaseGUI {
 
 		controls[\up] = Button(w, 11@18)
 		.states_([ ["<", Color.white, Color.black]])
-		.action_({ arg butt;
-			~ehu_effects.do{|ef, i|
-				if( (ef==this), {
-					if (i>0, {
-						synth.moveBefore(~ehu_effects[i-1].synth);
-						~ehu_effects.removeAt(i);
-						~ehu_effects.insert(i-1, ef);
-						Server.local.queryAllNodes;
-					})
-			})};
+		.action_({ this.move(-1) });
 
-		});
 		controls[\down] = Button(w, 11@18)
 		.states_([ [">", Color.white, Color.black]])
-		.action_({ arg butt;
-			~ehu_effects.do{|ef, i|
-				if( (ef==this), {
-					if (i<(~ehu_effects.size-1), {
-						synth.moveAfter(~ehu_effects[i+1].synth);
-						~ehu_effects.removeAt(i);
-						~ehu_effects.insert(i+1, ef);
-						Server.local.queryAllNodes;
-					})
-			})}
-		});
+		.action_({ this.move(1) });
 
 		controls[\tree] = Button(w, 8@18)
 		.states_([ ["t", Color.white, Color.black]])
 		.action_({ arg butt;
 			Server.local.queryAllNodes;
 		});
+	}
+
+	// move this effect one position up (-1) or down (+1) in the processing chain
+	move {|dir|
+		var i = ~ehu_effects.indexOf(this);
+		var j;
+		if (i.isNil, { ^this }); // not running
+		j = i + dir;
+		if ((j < 0) or: { j >= ~ehu_effects.size }, { ^this });
+		if (dir < 0, {
+			synth.moveBefore(~ehu_effects[j].synth)
+		}, {
+			synth.moveAfter(~ehu_effects[j].synth)
+		});
+		~ehu_effects.swap(i, j);
+		Server.local.queryAllNodes;
+	}
+
+	// send the current state of the GUI to the synth.
+	// sliders and in/out menus already know which synth argument they control in their action
+	updateSynth {
+		controls.keysValuesDo{|key, widget|
+			if (widget.isKindOf(EZSlider) or: { [\in, \out].includes(key) }, {
+				widget.doAction
+			})
+		}
 	}
 
 	audio {|argarr=#[]|
@@ -275,6 +283,7 @@ EffectGUI : BaseGUI {
 			Server.default.sync;
 			synth = Synth.tail(Server.default, synthdef.name, argarr);
 			Server.default.sync;
+			{ this.updateSynth }.defer; // otherwise the synth runs with the SynthDef defaults, not with what the GUI shows
 			("run"+synth.defName+"synth").postln;
 		}
 	}
@@ -305,9 +314,7 @@ EffectGUI : BaseGUI {
 		// sliders and knobs
 		MIDIdef.cc(control, {arg ...args;
 			{
-				var min = controls[control].controlSpec.minval;
-				var max = controls[control].controlSpec.maxval;
-				controls[control].valueAction_(args[0].linlin(0,127, min, max))
+				controls[control].valueAction_( controls[control].controlSpec.map(args[0]/127) )
 			}.defer;
 		}, channel); // match cc
 
@@ -333,7 +340,7 @@ EffectGUI : BaseGUI {
 					{controls[control].valueAction_( current )}.defer(0.2) // back after 0.2
 				});
 			}.defer;
-		}, channel+32); // R buttons in nanokontrol
+		}, channel+32); // S buttons in nanokontrol
 	}
 
 	read {|apath| //overwrite super.read

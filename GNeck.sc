@@ -29,7 +29,7 @@ GNeckGUI : BaseGUI {
 		buttons = List.new;
 		6.do{ buttons.add(List()) }; // 6 strings
 		notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-		tune = ['E', 'A', 'D', 'G', 'C', 'E']; // C E G C E G // G B D G B D
+		tune = ['E', 'A', 'D', 'G', 'B', 'E']; // must match midi below
 		midi = [40, 45, 50, 55, 59, 64]; //  E2–A2–D3–G3–B3–E4.
 		chord = [40, 45, 50, 55, 59, 64]; // init to open strings chord
 
@@ -38,7 +38,7 @@ GNeckGUI : BaseGUI {
 		w.view.decorator.nextLine;
 
 		controls[\chord] = EZPopUpMenu.new(w, 52@20, nil,
-			GuitarChords.chords.asSortedArgsArray.reject({|i| i; i.isArray}),
+			GuitarChords.chords.keys.asArray.sort, // chord names
 			{|ez|
 				var ch = GuitarChords.chords[ez.item.asSymbol]; // -1 because first row is not there
 				//buttons.flat.collect(_.valueAction = 0);

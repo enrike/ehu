@@ -12,7 +12,7 @@
 
 
 Feedback1 : EffectGUI {
-	var chord, utils, notchsynth, notchosc, notchlabel;
+	var chord, notchsynth, notchosc, notchlabel;
 	var vlay, levels, inOSCFunc, outOSCFunc;
 
 	*new {|path, preset, autopreset|
@@ -45,7 +45,8 @@ Feedback1 : EffectGUI {
 			SendPeakRMS.kr(in_sig, 10, 3, '/inlvl'); // to monitor incoming feedback signal
 
 			// delay due to distance from amp - I chose 0.05s, or 20Hz
-			sig = DelayN.ar(in_sig, 1/10-ControlDur.ir, 1/deltime-ControlDur.ir);
+			// deltime below 10 would ask for more than the max delay time (and 0 would divide by 0)
+			sig = DelayN.ar(in_sig, 1/10-ControlDur.ir, 1/deltime.clip(10, 500)-ControlDur.ir);
 
 			freqs = chord.midicps;
 			// whammy bar modulates freqs:
@@ -135,11 +136,19 @@ Feedback1 : EffectGUI {
 			["notch:", Color.black, Color.red]
 		])
 		.action_({ arg butt;
+			if (synth.isNil, {
+				"turn the feedback unit ON before the notch".postln;
+				butt.value = 0;
+			}, {
 			if (notchsynth.isNil, {
 				var uid = UniqueID.next;
-				notchsynth = Synth.after(synth, \autonotch,
-					[\uid, uid, \rq, 0.15, \db, -60, \lag, 0.1,
-						\in, controls[\loop].value, \out, controls[\loop].value]);
+				var loop = controls[\loop].value; // GUI can only be read from the AppClock, not inside the fork
+				fork {
+					AutoNotchGUI.synthDef.add;
+					Server.default.sync;
+					notchsynth = Synth.after(synth, \autonotch,
+						[\uid, uid, \rq, 0.15, \db, -60, \lag, 0.1, \in, loop, \out, loop]);
+				};
 				/*	notchsynth = Synth.tail(Server.default, \autonotch,
 				[\uid, uid, \rq, 0.15, \db, -60, \lag, 0.1,
 				\in, controls[\loop].value, \out, controls[\loop].value]);*/
@@ -151,6 +160,7 @@ Feedback1 : EffectGUI {
 				}, '/pitch', Server.default.addr);
 			}, {
 				notchsynth.free; notchosc.free; notchsynth=nil
+			});
 			});
 		});
 
@@ -180,11 +190,7 @@ Feedback1 : EffectGUI {
 		);
 		controls[\gainin].numberView.maxDecimals = 3 ;
 
-		SimpleButton(w,"p",{
-			ParamWinGUI.new(path:path, name:"gainin", func:{|data|
-				controls[\gainin].valueAction = controls[\gainin].controlSpec.map(data.asFloat);
-			} );
-		});
+		this.pbut(\gainin);
 
 		order.add(\feedback);
 		controls[\feedback] = EZSlider( w,         // parent
@@ -196,11 +202,7 @@ Feedback1 : EffectGUI {
 		controls[\feedback].numberView.maxDecimals = 3 ;
 
 
-		SimpleButton(w,"p",{
-			ParamWinGUI.new(path:path, name:"feedback", func:{|data|
-				controls[\feedback].valueAction = controls[\feedback].controlSpec.map(data.asFloat);
-			} );
-		});
+		this.pbut(\feedback);
 
 		order.add(\amp);
 		controls[\amp] = EZSlider( w,         // parent
@@ -212,26 +214,18 @@ Feedback1 : EffectGUI {
 		controls[\amp].numberView.maxDecimals = 3 ;
 
 
-		SimpleButton(w,"p",{
-			ParamWinGUI.new(path:path, name:"amp", func:{|data|
-				controls[\amp].valueAction = controls[\amp].controlSpec.map(data.asFloat);
-			} );
-		});
+		this.pbut(\amp);
 
 		order.add(\deltime);
 		controls[\deltime] = EZSlider( w,         // parent
 			slbounds,    // bounds
 			"deltime",  // label
-			ControlSpec(0, 500, \lin, 0.001, 75),     // controlSpec
+			ControlSpec(10, 500, \lin, 0.001, 75),     // controlSpec
 			{ |ez| synth.set(\deltime, ez.value) } // action
 		);
 		controls[\deltime].numberView.maxDecimals = 3 ;
 
-		SimpleButton(w,"p",{
-			ParamWinGUI.new(path:path, name:"deltime", func:{|data|
-				controls[\deltime].valueAction = controls[\deltime].controlSpec.map(data.asFloat);
-			} );
-		});
+		this.pbut(\deltime);
 
 		order.add(\damp);
 		controls[\damp] = EZSlider( w,         // parent
@@ -242,11 +236,7 @@ Feedback1 : EffectGUI {
 		);
 		controls[\damp].numberView.maxDecimals = 3 ;
 
-		SimpleButton(w,"p",{
-			ParamWinGUI.new(path:path, name:"damp", func:{|data|
-				controls[\damp].valueAction = controls[\damp].controlSpec.map(data.asFloat);
-			} );
-		});
+		this.pbut(\damp);
 
 		order.add(\mod);
 		controls[\mod] = EZSlider( w,         // parent
@@ -257,11 +247,7 @@ Feedback1 : EffectGUI {
 		);
 		controls[\mod].numberView.maxDecimals = 3 ;
 
-		SimpleButton(w,"p",{
-			ParamWinGUI.new(path:path, name:"mod", func:{|data|
-				controls[\mod].valueAction = controls[\mod].controlSpec.map(data.asFloat);
-			} );
-		});
+		this.pbut(\mod);
 
 		order.add(\vol);
 		controls[\vol] = EZSlider( w,         // parent
@@ -272,11 +258,7 @@ Feedback1 : EffectGUI {
 		);
 		controls[\vol].numberView.maxDecimals = 3 ;
 
-		SimpleButton(w,"p",{
-			ParamWinGUI.new(path:path, name:"vol", func:{|data|
-				controls[\vol].valueAction = controls[\vol].controlSpec.map(data.asFloat);
-			} );
-		});
+		this.pbut(\vol);
 
 		if (preset.isNil.not, { // not loading a config file by default
 			super.preset( w.name, preset ); // try to read and apply the default preset
@@ -294,20 +276,16 @@ Feedback1 : EffectGUI {
 		~ehuws.collect(_.save(aname))
 	}
 
-	updateall {//
-		[\gainin, \feedback, \amp, \deltime, \damp, \mod, \vol, \in, \out].do{|ctrl|
-			synth.set(ctrl, controls[ctrl].value);
-		}
-	}
+	updateall { this.updateSynth }
 
 	audio {
 		Server.default.waitForBoot{
 			synth.free;
 			synthdef.load;
 			Server.default.sync;
-			synth = Synth.tail(Server.default, \feed, [\chord, chord]);
-			//synth.postln;
+			synth = Synth.tail(Server.default, \feed, [\chord, chord, \loop, controls[\loop].value]);
 			Server.default.sync;
+			{ this.updateSynth }.defer; // send what the GUI shows
 		}
 	}
 
@@ -318,7 +296,7 @@ Feedback1 : EffectGUI {
 				{ this.scramble }.defer;
 			})
 		}, 46); // match cc
-		"MIDI 26 > scramble chord".postln;
+		"MIDI 46 > scramble chord".postln;
 
 		MIDIdef.noteOn(\noteon, {arg ...args; // match any noteOn
 			var notes = chord - chord[0];
@@ -327,8 +305,12 @@ Feedback1 : EffectGUI {
 	}
 
 	close {
-		"disconnecting MIDIin".postln;
-		MIDIIn.disconnectAll;
+		// free only our own MIDIdefs. MIDIIn.disconnectAll would leave every other window (Pads...) without MIDI
+		midisetup.do{|pair|
+			[pair[0], pair[0]++"_r", pair[0]++"_s"].do{|key| MIDIdef(key).free }
+		};
+		MIDIdef(\scramble).free;
+		MIDIdef(\noteon).free;
 
 		"closing down Feedback unit and all opened utils:".postln;
 		utils.postln;
@@ -369,8 +351,8 @@ Feedback1 : EffectGUI {
 
 	chord {|achord|
 		if (achord.isNil, {^chord}, {
-			chord.postln;
 			chord = achord;
+			chord.postln;
 			synth.set(\chord, chord)
 		});
 	}
@@ -382,7 +364,7 @@ Feedback1 : EffectGUI {
 	}
 
 	gneck {|config=\default|
-		utils.add( GNeckGUI.new(path, config) )
+		utils.add( GNeckGUI.new(this, path, config) )
 	}
 
 	auto {|config=\default|
@@ -390,6 +372,6 @@ Feedback1 : EffectGUI {
 	}
 
 	ch {|config=\default|
-		utils.add( ChordGUI.new(path, chord, config) )
+		utils.add( ChordGUI.new(this, path, chord, config) )
 	}
 }

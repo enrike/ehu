@@ -218,7 +218,7 @@ NormalizerGUI : EffectGUI {
 			ControlSpec(0, 1, \lin, 0.001, 1),     // controlSpec
 			{ |ez| synth.set(\level, ez.value) } // action
 		);
-		this.pbut(\xfadelevel);
+		this.pbut(\level);
 
 		controls[\xfade] = EZSlider( w,         // parent
 			slbounds,    // bounds
@@ -271,7 +271,7 @@ LimiterGUI : EffectGUI {
 			"level",  // label
 			ControlSpec(0, 1, \lin, 0.001, 1),     // controlSpec
 			{ |ez| synth.set(\level, ez.value.asFloat) } // action
-		).valueAction_(0);
+		).valueAction_(1); // 0 would silence everything
 		this.pbut(\level);
 
 		controls[\xfade] = EZSlider( w,         // parent
@@ -498,7 +498,7 @@ SoundGateGUI : EffectGUI {
 			var amplitudeDb, gainDb, sig;
 			var bus_signal, in_signal;
 			in_signal = In.ar(in, 2);
-			amplitudeDb = Amplitude.ar(in_signal, attack, release).ampdb.poll;
+			amplitudeDb = Amplitude.ar(in_signal, attack, release).ampdb;
 			bus_signal = in_signal / (50-amplitudeDb).dbamp;
 
 			//gainDb = ((amplitudeDb - thresh) * (1 / ratio - 1)).min(0);
@@ -792,8 +792,7 @@ CompanderGUI : EffectGUI {
 
 AutoMultiNotchGUI : EffectGUI {
 
-	var synth, pitchOSCF, label, uid;
-	classvar synthdef;
+	var pitchOSCF, label, uid;
 
 	*new {|exepath, preset=\default, autopreset|
 		^super.new.init(exepath, preset, autopreset);
@@ -819,11 +818,6 @@ AutoMultiNotchGUI : EffectGUI {
 		super.init(exepath);
 
 		uid = UniqueID.next;
-
-		{
-			this.send;
-			synth = Synth.tail(Server.default, \automultinotch, [\uid, uid]);// ovewrite
-		}.defer(1);
 
 		this.gui("AutoMultiNotch", 360@115);
 
@@ -878,8 +872,12 @@ AutoMultiNotchGUI : EffectGUI {
 
 	audio {
 		Server.default.waitForBoot{
+			synth.free;
+			this.send;
+			Server.default.sync;
 			synth = Synth.tail(Server.default, synthdef.name, [\uid, uid]);
 			Server.default.sync;
+			{ this.updateSynth }.defer;
 			("run"+synth.defName+"synth").postln;
 		};
 	}
@@ -894,15 +892,14 @@ AutoMultiNotchGUI : EffectGUI {
 
 AutoNotchGUI : EffectGUI {
 
-	var synth, pitchOSCF, label, uid;
-	classvar synthdef;
+	var pitchOSCF, label, uid;
 
 	*new {|exepath, preset=\default, autopreset|
 		^super.new.init(exepath, preset, autopreset);
 	}
 
-	send {
-		synthdef = SynthDef(\autonotch, {|in=0, out=0, rq=0.2, db= -24, lag=5, uid=666|
+	*synthDef { // also used by Feedback1's notch button
+		^SynthDef(\autonotch, {|in=0, out=0, rq=0.2, db= -24, lag=5, uid=666|
 			var freq=1000, has_freq, sig, env;
 			sig = In.ar(in, 2);
 			# freq, has_freq = Pitch.kr( Mix.new(sig), ampThreshold: 0.02, median: 7); // get the main resonant frequency
@@ -911,6 +908,10 @@ AutoNotchGUI : EffectGUI {
 			env = EnvGen.kr(Env.asr(0.05, 1, 0.05), 1, doneAction: 2);
 			XOut.ar(out, env, sig);
 		});
+	}
+
+	send {
+		synthdef = this.class.synthDef;
 		synthdef.load;
 	}
 
@@ -918,12 +919,6 @@ AutoNotchGUI : EffectGUI {
 		super.init(exepath);
 
 		uid = UniqueID.next;
-
-		{
-			this.send;
-			Server.default.sync;
-			synth = Synth.tail(Server.default, \autonotch, [\uid, uid]);// ovewrite
-		}.defer(1);
 
 		pitchOSCF = OSCFunc({|msg|
 			//synth.set(\uid, uid); // very bad code. make sure it is the right one
@@ -976,8 +971,12 @@ AutoNotchGUI : EffectGUI {
 
 	audio {
 		Server.default.waitForBoot{
+			synth.free;
+			this.send;
+			Server.default.sync;
 			synth = Synth.tail(Server.default, synthdef.name, [\uid, uid]);
 			Server.default.sync;
+			{ this.updateSynth }.defer;
 			("run"+synth.defName+"synth").postln;
 		};
 	}
@@ -1142,7 +1141,7 @@ ChaosPitchShiftGUI : EffectGUI {
 		controls[\b] = EZSlider( w,         // parent
 			slbounds,    // bounds
 			"b",  // label
-			ControlSpec(0, 0.3, \lin, 0.001, 0.31),     // controlSpec
+			ControlSpec(0, 0.3, \lin, 0.001, 0.3),     // controlSpec
 			{ |ez| synth.set(\b, ez.value) } // action
 		);
 		controls[\b].numberView.maxDecimals = 3 ;
@@ -1414,6 +1413,12 @@ GainLimiterGUI : EffectGUI {
 			{ this.auto(autopreset) }.defer(1) // not in a hurry
 		});
 	}
+
+	close {
+		inOSCFunc.free;
+		outOSCFunc.free;
+		super.close;
+	}
 }
 
 
@@ -1518,7 +1523,7 @@ FreeverbGUI : EffectGUI {
 		controls[\room] = EZSlider( w,         // parent
 			slbounds,    // bounds
 			"room",  // label
-			ControlSpec(0, 1, \lin, 0, 2),     // controlSpec
+			ControlSpec(0, 1, \lin, 0, 0.5),     // controlSpec
 			{ |ez| synth.set(\room, ez.value) } // action
 		);
 		controls[\room].numberView.maxDecimals = 3 ;
@@ -1732,8 +1737,6 @@ M2stGUI : EffectGUI {
 
 Mirror : EffectGUI {
 	var num = 5;
-	var in=0;
-	var out=0;
 	var maxlen = 5; //secs
 	var rate = -1;
 	var thr = 0.05;
@@ -1835,17 +1838,13 @@ Mirror : EffectGUI {
 
 	close {
 		("freeing").postln;
+		OSCdef(\mirrorsilenceOSCdef).free; // otherwise it keeps firing with freed buffers
 		listener.free;
 		recorder.free;
 
 		recbufs.collect(_.free);
 		players.collect(_.free);
-		super.close;
-
-		utils.do{|ut|
-			ut.close
-		};
-		~ehu_effects.remove(this)
+		super.close; // frees synth, closes utils and removes this from ~ehu_effects
 	}
 
 	audio {
@@ -1895,7 +1894,7 @@ Mirror : EffectGUI {
 				\in, in,
 				\silen_thres, thr,// usually you just need to tweak this parameter
 				\falltime, 0.25,
-				\checktime, 60,
+				\checkrate, 60,
 			]);
 
 			// silence
@@ -1915,7 +1914,7 @@ Mirror : EffectGUI {
 						var len = ((SystemClock.seconds - sttime) * recbufs[index].sampleRate).asInteger;
 						if (rate>0, {len=0}); // start from start point
 						players[index] = Synth.new(\ehuplayermirror, [\out, out, \bufnum, recbufs[index].bufnum,
-							\rate, -1, \st, len, \rate, rate, \amp, amp]);
+							\st, len, \rate, rate, \amp, amp]);
 						{flash.value=0}.defer;
 						recorder.free;
 						recorder = nil;
@@ -1931,8 +1930,6 @@ Mirror : EffectGUI {
 
 
 Shooter : EffectGUI {
-	var in=0;
-	var out=0;
 	var thr = 0.6;
 	var num=5;
 	var amp=0.9;
@@ -1968,7 +1965,7 @@ Shooter : EffectGUI {
 		controls[\thres] = EZSlider( w,         // parent
 			slbounds,    // bounds
 			"thres",  // label
-			ControlSpec(0, 1, \lin, 0.01, 0.05),     // controlSpec
+			ControlSpec(0, 1, \lin, 0.01, thr),     // controlSpec
 			{ |ez|
 				thr = ez.value;
 				try { synth.set(\thres, ez.value) };
@@ -2011,7 +2008,7 @@ Shooter : EffectGUI {
 		])
 		.action_({|but|
 			rand=but.value;
-			if (but.value==1, controls[\file].valueAction_(controls[\file].value)) // back
+			if (but.value==0, { controls[\file].valueAction_(controls[\file].value) }) // back to the selected file
 		});
 
 		if (preset.isNil.not, { // not loading a preset file by default
@@ -2025,15 +2022,10 @@ Shooter : EffectGUI {
 
 	close {
 		("freeing").postln;
-		synth.free;
-
+		OSCdef(\shootonsetOSCdef).free;
 		players.collect(_.free);
-		super.close;
-
-		utils.do{|ut|
-			ut.close
-		};
-		~ehu_effects.remove(this)
+		buffers.collect(_.free);
+		super.close; // frees synth, closes utils and removes this from ~ehu_effects
 	}
 
 	audio {
@@ -2041,6 +2033,7 @@ Shooter : EffectGUI {
 			synth.free;
 
 			"audio shooter".postln;
+			buffers.collect(_.free); // do not leak the ones loaded last time
 
 			if (PathName.new(filepath).isFolder, { // if a folder apply wildcards
 				PathName.new(filepath).files.do{|file, index|
@@ -2067,7 +2060,9 @@ Shooter : EffectGUI {
 
 			Server.default.sync; //////////////////////////
 
-			synth = Synth.tail(Server.default, \onset_listener, [\in, in, \threshold, thr]);
+			if (files.notNil, { { controls[\file].doAction }.defer }); // buffers are loaded now: select the one in the menu
+
+			synth = Synth.tail(Server.default, \onset_listener, [\in, in, \thres, thr]);
 
 			Server.default.sync; //////////////////////////
 
@@ -2099,8 +2094,6 @@ Shooter : EffectGUI {
 
 
 BuffersGUI : EffectGUI {
-	var in=0;
-	var out=0;
 	var thr = 0.6;
 	var num=5;
 	var amp=0.9;
@@ -2153,7 +2146,7 @@ BuffersGUI : EffectGUI {
 		])
 		.action_({|but|
 			rand=but.value;
-			if (but.value==1, controls[\file].valueAction_(controls[\file].value)) // back
+			if (but.value==0, { controls[\file].valueAction_(controls[\file].value) }) // back to the selected file
 		});
 
 
@@ -2208,7 +2201,7 @@ BuffersGUI : EffectGUI {
 				time = ez.value;
 			} // action
 		);
-		this.pbut(time);
+		this.pbut(\time);
 
 		controls[\timerand] = Button(w, 65@18)
 		.states_([
@@ -2244,10 +2237,11 @@ BuffersGUI : EffectGUI {
 							index = index + 1;
 							if (index >= players.size, {index=0})*/
 						});
+						// never wait 0 secs: that would hang the clock
 						if (timerand.asBoolean, {
-							time.rand.wait
+							rrand(0.0, time.asFloat).max(0.05).wait
 						}, {
-							time.wait
+							time.max(0.05).wait
 						});
 					}
 				}).start
@@ -2267,20 +2261,16 @@ BuffersGUI : EffectGUI {
 
 	close {
 		("freeing").postln;
-		synth.free;
-
+		task.stop;
 		players.collect(_.free);
-		super.close;
-
-		utils.do{|ut|
-			ut.close
-		};
-		~ehu_effects.remove(this)
+		buffers.collect(_.free);
+		super.close; // frees synth, closes utils and removes this from ~ehu_effects
 	}
 
 	audio {
 		Server.default.waitForBoot{
 			synth.free;
+			buffers.collect(_.free); // do not leak the ones loaded last time
 
 			if (PathName.new(filepath).isFolder, { // if a folder apply wildcards
 				PathName.new(filepath).files.do{|file, index|
@@ -2296,6 +2286,8 @@ BuffersGUI : EffectGUI {
 			}).add;
 
 			Server.default.sync; //////////////////////////
+
+			if (files.notNil, { { controls[\file].doAction }.defer }); // buffers are loaded now: select the one in the menu
 		}
 	}
 }
@@ -2427,7 +2419,7 @@ JPverbGUI : EffectGUI {
 		controls[\lowcut] = EZSlider( w,         // parent
 			slbounds,    // bounds
 			\lowcut,  // label
-			ControlSpec(0, 20000, \lin, 0, 1000),     // controlSpec
+			ControlSpec(20, 20000, \exp, 0, 500),     // controlSpec
 			{ |ez| synth.set(\lowcut, ez.value) } // action
 		);
 		//controls[\lowcut].numberView.maxDecimals = 3 ;
@@ -2437,7 +2429,7 @@ JPverbGUI : EffectGUI {
 		controls[\highcut] = EZSlider( w,         // parent
 			slbounds,    // bounds
 			\highcut,  // label
-			ControlSpec(0, 20000, \lin, 0, 1000),     // controlSpec
+			ControlSpec(20, 20000, \exp, 0, 2000),     // controlSpec
 			{ |ez| synth.set(\highcut, ez.value) } // action
 		);
 		//controls[\highcut].numberView.maxDecimals = 3 ;

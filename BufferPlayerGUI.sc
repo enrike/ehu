@@ -54,16 +54,18 @@ ChaosPlayerGUI : EffectGUI {
 			.action_({ arg butt;
 				if (butt.value==0, {
 					synth.set(\rate, 0);
-					synth.set(\amp, 0);
+					synth.set(\level, 0);
 				},{
 					if (synth.isNil, {
 						synth = Synth.new(synthdef.name, [\bufnum, b,
-							//\loop, controls[\loop].value,
 							\out, controls[\out].value,
-							\rate, controls[\pitch].value,
+							\rate, controls[\rate].value,
+							\offset, controls[\offset].value,
+							\spread, controls[\spread].value,
+							\wobble, controls[\wobble].value,
 							\level, controls[\level].value]);
 					}, { // already there
-						synth.set(\rate, controls[\pitch].value);
+						synth.set(\rate, controls[\rate].value);
 						synth.set(\level, controls[\level].value);
 					});
 
@@ -84,7 +86,7 @@ ChaosPlayerGUI : EffectGUI {
 			order.add(\offset);
 			controls[\offset] = EZSlider( w,         // parent
 				slbounds,    // bounds
-				"\offset",  // label
+				"offset",  // label
 				ControlSpec(0.001, 1, \lin, 0.01, 0),     // controlSpec
 				{ |ez| synth.set(\offset, ez.value) } // action
 			);
@@ -93,20 +95,20 @@ ChaosPlayerGUI : EffectGUI {
 			order.add(\spread);
 			controls[\spread] = EZSlider( w,         // parent
 				slbounds,    // bounds
-				"\spread",  // label
+				"spread",  // label
 				ControlSpec(0.001, 1, \lin, 0.01, 0),     // controlSpec
-				{ |ez| synth.set(\offset, ez.value) } // action
+				{ |ez| synth.set(\spread, ez.value) } // action
 			);
 			controls[\spread].numberView.maxDecimals = 4 ;
 
-			order.add(\wooble);
-			controls[\wooble] = EZSlider( w,         // parent
+			order.add(\wobble);
+			controls[\wobble] = EZSlider( w,         // parent
 				slbounds,    // bounds
-				"\wooble",  // label
+				"wobble",  // label
 				ControlSpec(0.001, 1, \lin, 0.001, 0),     // controlSpec
-				{ |ez| synth.set(\wooble, ez.value) } // action
+				{ |ez| synth.set(\wobble, ez.value) } // action
 			);
-			controls[\spread].numberView.maxDecimals = 4 ;
+			controls[\wobble].numberView.maxDecimals = 4 ;
 
 			order.add(\level);
 			controls[\level] = EZSlider( w,         // parent
