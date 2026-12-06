@@ -202,6 +202,7 @@ EffectGUI : BaseGUI {
 		("freeing"+synth).postln;
 		try { synth.free; }{|er| ["freeing synth", er].postln};
 		synth = nil; // close can be called twice (by us and by the window's onClose)
+		EhuMIDI.release(this); // otherwise the MIDIdefs keep calling the controls of a closed window
 		super.close;
 		utils.do{|ut|
 			ut.close
@@ -335,12 +336,7 @@ EffectGUI : BaseGUI {
 
 	midi {|setup|
 		"Connecting MIDI...".postln;
-
-		if (MIDIClient.initialized==false, {
-			MIDIClient.init;
-			MIDIIn.connectAll;
-			MIDIdef.freeAll;
-		});
+		EhuMIDI.init;
 
 		"CONTROLS".postln;
 		midisetup[\controls].postln;
@@ -361,8 +357,7 @@ EffectGUI : BaseGUI {
 	off {controls[\on].valueAction_(0)}
 
 	setupHoldButton { |control, channel| // on when down, off when up
-		MIDIdef(control).free;
-		MIDIdef.cc(control, {arg ...args;
+		EhuMIDI.cc(this, control, {arg ...args;
 			{
 				controls[control].valueAction_(controls[control].value.asBoolean.not.asInteger) // toogle
 			}.defer;
@@ -370,8 +365,7 @@ EffectGUI : BaseGUI {
 	}
 
 	setupButton { |control, channel| // toogles on down
-		MIDIdef(control).free;
-		MIDIdef.cc(control, {arg ...args;
+		EhuMIDI.cc(this, control, {arg ...args;
 			{
 				if (args[0] > 0, { //only down
 					controls[control].valueAction_(controls[control].value.asBoolean.not.asInteger) // toogle
@@ -381,10 +375,7 @@ EffectGUI : BaseGUI {
 	}
 
 	setupControl {|control, channel| // sliders, knobs...
-		MIDIdef(control).free;
-
-		// sliders and knobs
-		MIDIdef.cc(control, {arg ...args;
+		EhuMIDI.cc(this, control, {arg ...args;
 			{
 				controls[control].valueAction_( controls[control].controlSpec.map(args[0]/127) )
 			}.defer;

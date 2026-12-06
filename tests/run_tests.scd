@@ -119,6 +119,30 @@ Routine {
 		closeAll.();
 	};
 
+	// MIDI: each effect used MIDIdef(<control name>) and never freed it, and two windows could move with the same CC
+	a = FreqShiftGUI.new(preset:nil); b = PitchShiftGUI.new(preset:nil); // both use CC 23
+	a.controls[\freq].value = a.controls[\freq].controlSpec.map(0.5);
+	b.controls[\pitchRatio].value = b.controls[\pitchRatio].controlSpec.map(0.5);
+	a.midi(nil); b.midi(nil);
+	MIDIIn.doControlAction(1, 0, 23, 127); 0.2.wait; // the actions are deferred
+	check.("MIDI: a CC moves only the last window that asked for it",
+		(b.controls[\pitchRatio].value == b.controls[\pitchRatio].controlSpec.clipHi)
+		and: { a.controls[\freq].value == a.controls[\freq].controlSpec.map(0.5) });
+	a.midi(nil);
+	MIDIIn.doControlAction(1, 0, 23, 0); 0.2.wait;
+	check.("MIDI: pressing midi again takes the CC back",
+		(a.controls[\freq].value == a.controls[\freq].controlSpec.clipLo)
+		and: { b.controls[\pitchRatio].value == b.controls[\pitchRatio].controlSpec.clipHi });
+	b.midi(nil);
+	a.close; 0.2.wait;
+	check.("MIDI: closing a window frees its MIDIdefs", EhuMIDI.defs.any{|d| d[0] === a }.not);
+	MIDIIn.doControlAction(1, 0, 23, 0); 0.2.wait;
+	check.("MIDI: closing a window does not free the MIDI of other windows",
+		b.controls[\pitchRatio].value == b.controls[\pitchRatio].controlSpec.clipLo);
+	b.close; 0.2.wait;
+	check.("MIDI: no MIDIdefs left after closing every window", EhuMIDI.defs.isEmpty);
+	closeAll.();
+
 	// presets used to store the midi/auto SimpleButton objects
 	a = TremoloGUI.new(PathName.tmp, nil);
 	File.mkdir(PathName.tmp +/+ "presets");
@@ -237,10 +261,26 @@ Routine {
 		check.("two Pads windows use different OSCdef names", p.oscKey(\loop, 0) != q.oscKey(\loop, 0));
 		p.play(0); q.play(0); 1.wait;
 		check.("both Pads have their own OSCdef", OSCdef.all[p.oscKey(\pos, 0)].notNil and: { OSCdef.all[q.oscKey(\pos, 0)].notNil });
+		// Pads and Feedback1 share the nanoKONTROL faders: the last one that connects MIDI moves them
+		p.w.view.children.detect{|v| v.isKindOf(Button) and: { v.states[0][0] == "midi" } }.doAction;
+		1.wait; // Pads.midi is deferred
+		check.("Pads 'midi' button maps the nanoKONTROL", EhuMIDI.ccsOf(p).includesAll([0, 7, 32, 41]));
+		f = Feedback1.new(preset:nil);
+		f.midi;
+		check.("Feedback1 MIDI takes the faders it uses from Pads",
+			EhuMIDI.ccsOf(f).includesAll((0..6)) and: { EhuMIDI.ccsOf(p).includesAny((0..6)).not });
+		check.("Pads keeps the controls that Feedback1 does not use", EhuMIDI.ccsOf(p).includesAll([7, 32, 41]));
+		p.w.view.children.detect{|v| v.isKindOf(Button) and: { v.states[0][0] == "midi" } }.doAction;
+		1.wait;
+		check.("Pads 'midi' button takes the faders back", EhuMIDI.ccsOf(p).includesAll((0..7)));
+		f.close; 0.3.wait;
+		check.("closing Feedback1 keeps the MIDI of Pads", EhuMIDI.ccsOf(p).includesAll((0..7)));
+
 		p.instVarAt(\w).close; 0.5.wait;
 		check.("closing Pads keeps other OSCdefs", OSCdef.all[\ehutest_foreign].notNil);
 		check.("closing Pads keeps the other Pads' OSCdefs", OSCdef.all[q.oscKey(\pos, 0)].notNil);
 		check.("closing Pads frees its own OSCdefs", OSCdef.all[p.oscKey(\pos, 0)].isNil);
+		check.("closing Pads frees its MIDIdefs", EhuMIDI.defs.any{|d| d[0] === p }.not);
 		q.instVarAt(\w).close; 0.5.wait;
 		OSCdef(\ehutest_foreign).free;
 	});
