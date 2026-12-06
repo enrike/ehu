@@ -31,7 +31,7 @@ Feedback1 : EffectGUI {
 			[\damp, 4], [\mod, 5], [\vol, 6]]; // control, MIDI effect channel
 
 		// BASED ON https://sccode.org/1-U by Nathaniel Virgo
-		synthdef = SynthDef(\feed, {|in=2, out=0, loop=10, gainin=0, feedback=0.02, deltime=75, revtimes=5,
+		synthdef = SynthDef(\feed, {|in=2, out=0, loop=10, gainin=0, feedback=0.02, deltime=75,
 			amp=0.6, damping=1360, mod=1, vol=0.9, chord=#[ 40, 47, 52, 55, 59, 64 ], on=1|
 
 			var del, minfreqs, freqs, sig, in_sig; //VARS
@@ -65,8 +65,10 @@ Feedback1 : EffectGUI {
 			sig = RLPFD.ar(sig, damping.lag(0.05) * [1, 1.1], 0.1, 0.5);
 			sig = sig + sig.mean;
 
-			// and finally a spot of reverb
-			revtimes.do { // loop rev times
+			// and finally a spot of reverb.
+			// the number of allpasses must be a plain number: a SynthDef argument is a UGen
+			// and UGen.do runs only once (that is what happened when this was the revtimes argument)
+			5.do { // loop rev times
 				del = 0.2.rand; // delayt and decayt
 				sig = AllpassN.ar(sig, del, del, 5);
 			};
