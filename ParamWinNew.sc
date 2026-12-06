@@ -10,20 +10,22 @@ ParamWin.new("~whatever", ControlSpec(0.001, 1), l, presetspath:thisProcess.nowE
 
 ParamWinNew {
 
-	var size, lwin, lmsl, lmslline, lbut, lpbut, lfield, lloopf, ldata, varStr, ctrlSpc, widget, presetspath, presets, playing, index;
+	var size, lwin, lmsl, lmslline, lbut, lpbut, lfield, lloopf, ldata, varStr, ctrlSpc, widget, func, presetspath, presets, playing, index;
 
 
-	*new {|globalvarStr, aControlSpec, aWidget, width=600, height=240, presetspath|
-		^super.new.initParamWin( globalvarStr, aControlSpec, aWidget, width, height, presetspath);
+	// func (optional) is called on each step with the raw 0-1 value of the multislider
+	*new {|globalvarStr, aControlSpec, aWidget, width=600, height=240, presetspath, func|
+		^super.new.initParamWin( globalvarStr, aControlSpec, aWidget, width, height, presetspath, func);
 	}
 
-	initParamWin {|globalvarStr, aControlSpec, aWidget, width, height, apath|
+	initParamWin {|globalvarStr, aControlSpec, aWidget, width, height, apath, afunc|
 		var maxv, midv, minv;
 
 		varStr = globalvarStr;
-		ctrlSpc = aControlSpec;
+		ctrlSpc = aControlSpec ? ControlSpec(0, 1);
 		widget = aWidget;
-		presetspath = apath ++ "/presets_params/";
+		func = afunc;
+		presetspath = (apath ? Platform.userHomeDir) ++ "/presets_params/";
 		presets = (presetspath++"*").pathMatch;
 
 		playing = false;
@@ -36,7 +38,7 @@ ParamWinNew {
 		});
 
 		maxv = ctrlSpc.maxval.round(0.1).asString;
-		midv = ((ctrlSpc.maxval-ctrlSpc.minval)/2).round(0.1).asString;
+		midv = ((ctrlSpc.maxval+ctrlSpc.minval)/2).round(0.1).asString;
 		minv = ctrlSpc.minval.round(0.1).asString;
 
 		StaticText(lwin, Rect(3, -2, 20, 20)).string_( maxv ).font_(Font("Monaco", 9));
@@ -59,18 +61,18 @@ ParamWinNew {
 		lfield = TextField(lwin, Rect(60, height-55, 40, 20)).string = "10";
 
 		lloopf = Task {
-			inf.do({//arg index;
+			while { lwin.isClosed.not } { // stop when the window is gone
 				if (playing, {
-					var val;
-					val = ctrlSpc.map(lmsl.value.at(lmsl.index)).asStringPrec(3);
-					//if ( varStr != "", { try{ (varStr+"="+val).interpret } }); // here set value of the variable I control
-					ldata.string = varStr ++ ": " ++ val;
-					if (widget != nil, {widget.value = val}); // update this widget
+					var raw = lmsl.value.at(lmsl.index);
+					var val = ctrlSpc.map(raw);
+					ldata.string = varStr ++ ": " ++ val.asStringPrec(3);
+					if (widget.notNil, {widget.value = val}); // update this widget
+					func.value(raw);
 					lmsl.index_(index%lmsl.size); //next step
 					index = index + 1;
 				});
-				(lfield.value.asInteger/lmsl.size).wait; // each cycle takes as many secs as the lfield says
-			});
+				(lfield.value.asFloat.max(0.1)/lmsl.size).wait; // each cycle takes as many secs as the lfield says. never 0
+			};
 		};
 
 		lpbut = Button(lwin, Rect(110,height-60,80,25))
@@ -95,7 +97,7 @@ ParamWinNew {
 			["rand", Color.white, Color.black],
 		])
 		.action_({ arg butt;
-			lmsl.value_(Array.fill(lwin.bounds.width / 6, {1.rand}));
+			lmsl.value_(Array.fill(size, {1.0.rand}));
 		});
 
 		ldata = StaticText(lwin, Rect(10, height-30, 400, 30)).string = varStr ++ ": 0";
@@ -150,6 +152,7 @@ ParamWinNew {
 			data.put(\array, lmsl.value);
 			data.put(\dur, lfield.value);
 
+			File.mkdir(presetspath); // first time there is no folder
 			data.writeArchive(presetspath++filename);
 
 			newpreset.string = ""; //clean field

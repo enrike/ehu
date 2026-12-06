@@ -110,7 +110,7 @@ PadsLauncher : BaseGUI {
 
 Pads : BaseGUI { // NEW
 	classvar padcount=0;
-	var w, buttons, asls, psls, dirs, loops, synths, amp, tail, nk2values, loopsOSC, posOSC, lvlOSC,
+	var buttons, asls, psls, dirs, loops, synths, amp, tail, nk2values, loopsOSC, posOSC, lvlOSC,
 	pitchlock, rate;
 	var out, midiout, midiport, mode;
 	var id;
@@ -214,29 +214,21 @@ Pads : BaseGUI { // NEW
 			//w.view.decorator.gap=2@2;
 			w.onClose = {
 				"Closing window".postln;
-				synths.collect(_.free);
+				// free synths and only this window's OSCdefs. OSCdef.freeAll would kill those of every other window
+				synths.size.do{|i| this.clean(i) };
 				buffers.collect(_.free);
-				//posTasks.collect(_.stop);
-				loopsOSC = List.fill(buffers.size, {nil});
-				posOSC = List.fill(buffers.size, {nil});
-				lvlOSC = List.fill(buffers.size, {nil});
-				//posTasks = List.fill(buffers.size, {nil});
-				OSCdef.freeAll; // this is a very rude way to do it
-				//MIDIdef.freeAll; // this is a very rude way to do it
 				// 41 stop 42 play
 				MIDIdef((\playall++id).asSymbol).free;
 				MIDIdef((\stopall++id).asSymbol).free;
-				MIDIdef.all.keys.postln;
 				nk2.do{|value, i |
-					//[id, i, value, nk2].postln;
 					MIDIdef((\vol++value++id).asSymbol).free;
 					MIDIdef((\knob++(16+value)++id).asSymbol).free;
 					MIDIdef((\s++(32+value)++id).asSymbol).free;
 					MIDIdef((\m++(48+value)++id).asSymbol).free;
 					MIDIdef((\r++(64+value)++id).asSymbol).free;
 				};
-				MIDIdef.all.keys.postln;
-				~ehu_effects.remove(this)
+				~ehu_effects.remove(this);
+				~ehuws.remove(this);
 			};
 
 			StaticText(w, 20@18).align_(\right).string_("Out").resize_(7);
@@ -353,8 +345,8 @@ Pads : BaseGUI { // NEW
 							}
 						});
 
-						OSCdef(\loop++index).free; // not working!!!! ++++++++++++++++
-						loopsOSC[index] = OSCdef(\loop++index, {|msg, time, addr, recvPort|
+						OSCdef(this.oscKey(\loop, index)).free;
+						loopsOSC[index] = OSCdef(this.oscKey(\loop, index), {|msg, time, addr, recvPort|
 							if ((id+index)==msg[2], {
 								if (nk2values[index][\loop]==0, { // single shot. going OFF auto
 									this.clean(index);
@@ -371,8 +363,8 @@ Pads : BaseGUI { // NEW
 							}) ;
 						}, '/loop') ;
 
-						OSCdef(\lvl++index).free;
-						lvlOSC[index] = OSCdef(\lvl++index, {|msg, time, addr, recvPort|
+						OSCdef(this.oscKey(\lvl, index)).free;
+						lvlOSC[index] = OSCdef(this.oscKey(\lvl, index), {|msg, time, addr, recvPort|
 							//msg.postln;
 							if ((id+index)==msg[2], {
 								levels.do({|lvl, i| // in levels
@@ -386,8 +378,8 @@ Pads : BaseGUI { // NEW
 							})
 						}, '/lvl'); //osc tag
 
-						OSCdef(\pos++index).free;
-						posOSC[index] = OSCdef(\pos++index, {|msg, time, addr, recvPort|
+						OSCdef(this.oscKey(\pos, index)).free;
+						posOSC[index] = OSCdef(this.oscKey(\pos, index), {|msg, time, addr, recvPort|
 							if ((id+index)==msg[2], { {playhead.value = msg[3]}.defer })
 						}, '/pos'); //osc tag
 
@@ -478,18 +470,20 @@ Pads : BaseGUI { // NEW
 
 	clean {|index| // but dnt free the MIDI defs
 		["OFF", index].postln;
-		OSCdef(\loop++index).free;
-		OSCdef(\pos++index).free;
-		OSCdef(\lvl++index).free;
-		OSCdef(\pos++index).free;
-		loopsOSC[index].free;
+		OSCdef(this.oscKey(\loop, index)).free;
+		OSCdef(this.oscKey(\pos, index)).free;
+		OSCdef(this.oscKey(\lvl, index)).free;
 		loopsOSC[index] = nil;
-		posOSC[index].free;
 		posOSC[index] = nil;
+		lvlOSC[index] = nil;
 		synths[index].free;
 		synths[index] = nil;
 		("pads kill"+index+"synth").postln;
 		this.ctlmsg(val:index+10); //MIDI OFF LIGHT
+	}
+
+	oscKey {|name, index| // unique for each Pads window and each pad
+		^(name ++ id ++ "_" ++ index).asSymbol
 	}
 
 	play {|...args|
