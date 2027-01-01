@@ -27,6 +27,10 @@ There are also tools used to construct the GUIs (EffectsGUI.sc, AutoGUI.sc, Para
 
 
 
+## Plugin
+
+Feedback1 is also available as an LV2 / VST3 plugin for Linux, macOS and Windows, see [plugin](plugin/README.md).
+
 ## MIDI
 
 The MIDI mappings are made for a Korg nanoKONTROL2 with its factory settings. Press "midi" in a window to connect it.

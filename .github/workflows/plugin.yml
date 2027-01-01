@@ -1,0 +1,31 @@
+# Builds the Feedback1 LV2/VST3 for Linux, macOS and Windows.
+# Download the result from the "Artifacts" section of each run.
+name: plugin
+on:
+  push:
+    paths: ["plugin/**", ".github/workflows/plugin.yml"]
+  pull_request:
+    paths: ["plugin/**", ".github/workflows/plugin.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S plugin -B build
+      - run: cmake --build build --config Release --parallel
+      # tar keeps the permissions and the structure of the bundles
+      - run: tar -czf Feedback1-${{ runner.os }}.tar.gz -C build/bin Feedback1.lv2 Feedback1.vst3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Feedback1-${{ runner.os }}
+          path: Feedback1-${{ runner.os }}.tar.gz
+          if-no-files-found: error
