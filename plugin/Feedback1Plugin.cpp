@@ -6,9 +6,56 @@
 
 START_NAMESPACE_DISTRHO
 
-// Same names, ranges and defaults as the sliders in Feedback1.sc.
+// GuitarChords from Chords.sc, in semitones above "base". The names are right when base is 40 (E)
+static const struct { const char* name; int notes[feedback1::kStrings]; } kChords[] = {
+    { "AM",   {  0,  5, 12, 17, 21, 24 } },
+    { "Am",   {  0,  5, 12, 17, 20, 24 } },
+    { "A7",   {  0,  5, 12, 15, 21, 24 } },
+    { "Am7",  {  0,  5, 12, 15, 20, 24 } },
+    { "AM7",  {  0,  5, 12, 16, 21, 24 } },
+    { "BM",   {  2,  7, 14, 19, 23, 26 } },
+    { "Bm",   {  2,  7, 14, 19, 22, 26 } },
+    { "B7",   {  0,  7, 11, 17, 19, 26 } },
+    { "Bm7",  {  2,  7, 14, 17, 22, 26 } },
+    { "BM7",  {  2,  7, 14, 18, 23, 26 } },
+    { "CM",   {  0,  8, 12, 15, 20, 24 } },
+    { "Cm",   {  3,  8, 15, 20, 23, 27 } },
+    { "C7",   {  0,  8, 12, 18, 20, 24 } },
+    { "Cm7",  {  3,  8, 15, 18, 23, 27 } },
+    { "CM7",  {  0,  8, 12, 15, 19, 24 } },
+    { "DM",   {  0,  5, 10, 17, 22, 26 } },
+    { "Dm",   {  0,  5, 10, 17, 22, 25 } },
+    { "D7",   {  0,  5, 10, 17, 20, 26 } },
+    { "Dm7",  {  0,  5, 10, 17, 20, 25 } },
+    { "DM7",  {  0,  5, 10, 17, 21, 26 } },
+    { "EM",   {  0,  7, 12, 16, 19, 24 } },
+    { "Em",   {  0,  7, 12, 15, 19, 24 } },
+    { "E7",   {  0,  7, 10, 16, 19, 24 } },
+    { "Em7",  {  0,  7, 10, 15, 19, 24 } },
+    { "EM7",  {  0,  7, 12, 19, 23, 28 } },
+    { "FM",   {  1,  8, 13, 17, 20, 25 } },
+    { "Fm",   {  1,  8, 13, 16, 20, 25 } },
+    { "F7",   {  1,  8, 11, 17, 20, 25 } },
+    { "Fm7",  {  1,  8, 11, 16, 20, 25 } },
+    { "FM7",  {  0,  5, 13, 17, 20, 24 } },
+    { "GM",   {  3,  7, 10, 15, 19, 27 } },
+    { "Gm",   {  3, 10, 15, 18, 22, 27 } },
+    { "G7",   {  3,  7, 10, 15, 19, 25 } },
+    { "Gm7",  {  3, 10, 13, 18, 22, 27 } },
+    { "GM7",  {  0,  5, 15, 19, 22, 26 } },
+};
+constexpr int kChordCount = sizeof(kChords) / sizeof(kChords[0]);
+
+// How far "detune" takes each string, all different so that no two move together
+static const float kDetune[feedback1::kStrings] = { -0.55f, 1.f, -0.2f, 0.4f, -1.f, 0.7f };
+
+// The first ones have the same names, ranges and defaults as the sliders in Feedback1.sc.
 // Projects and automation use the position in this list: add new ones only at the end.
-enum { kGainIn, kFeedback, kAmp, kDelTime, kDamp, kMod, kVol, kNotch, kScramble, kBase, kNote1, kTame = kNote1 + feedback1::kStrings, kCount };
+enum {
+    kGainIn, kFeedback, kAmp, kDelTime, kDamp, kMod, kVol, kTame, kNotch, kScramble, kBase, kChord, kDetuneAmount,
+    kNote1, kBend1, // and so on, a note and a bend for each string
+    kCount = kNote1 + 2 * feedback1::kStrings
+};
 
 static const struct { const char *name, *symbol, *unit; float min, max, def; uint32_t hints; } kParams[kCount] = {
     { "gain in",  "gainin",   "",   0.f,    4.f,     0.f,    0 },
@@ -18,16 +65,24 @@ static const struct { const char *name, *symbol, *unit; float min, max, def; uin
     { "damp",     "damp",     "Hz", 200.f,  10000.f, 1360.f, 0 },
     { "mod",      "mod",      "",   0.85f,  1.15f,   1.f,    0 },
     { "vol",      "vol",      "",   0.f,    2.f,     0.9f,   0 },
+    { "tame",     "tame",     "",   0.f,    1.f,     0.f,    0 },
     { "notch",    "notch",    "",   0.f,    1.f,     0.f,    kParameterIsBoolean },
     { "scramble", "scramble", "",   0.f,    1.f,     0.f,    kParameterIsTrigger },
     { "base",     "base",     "",   0.f,    100.f,   40.f,   0 },
-    { "note 1",   "note1",    "st", -24.f,  48.f,    0.f,    0 },
-    { "note 2",   "note2",    "st", -24.f,  48.f,    7.f,    0 },
-    { "note 3",   "note3",    "st", -24.f,  48.f,    12.f,   0 },
-    { "note 4",   "note4",    "st", -24.f,  48.f,    15.f,   0 },
-    { "note 5",   "note5",    "st", -24.f,  48.f,    19.f,   0 },
-    { "note 6",   "note6",    "st", -24.f,  48.f,    24.f,   0 },
-    { "tame",     "tame",     "",   0.f,    1.f,     0.f,    0 },
+    { "chord",    "chord",    "",   0.f,    kChordCount, 0.f, kParameterIsInteger }, // 0 is custom
+    { "detune",   "detune",   "st", 0.f,    0.9f,    0.f,    0 },
+    { "note 1",   "note1",    "st", -24.f,  48.f,    0.f,    kParameterIsInteger },
+    { "bend 1",   "bend1",    "st", -0.9f,  0.9f,    0.f,    0 },
+    { "note 2",   "note2",    "st", -24.f,  48.f,    7.f,    kParameterIsInteger },
+    { "bend 2",   "bend2",    "st", -0.9f,  0.9f,    0.f,    0 },
+    { "note 3",   "note3",    "st", -24.f,  48.f,    12.f,   kParameterIsInteger },
+    { "bend 3",   "bend3",    "st", -0.9f,  0.9f,    0.f,    0 },
+    { "note 4",   "note4",    "st", -24.f,  48.f,    15.f,   kParameterIsInteger },
+    { "bend 4",   "bend4",    "st", -0.9f,  0.9f,    0.f,    0 },
+    { "note 5",   "note5",    "st", -24.f,  48.f,    19.f,   kParameterIsInteger },
+    { "bend 5",   "bend5",    "st", -0.9f,  0.9f,    0.f,    0 },
+    { "note 6",   "note6",    "st", -24.f,  48.f,    24.f,   kParameterIsInteger },
+    { "bend 6",   "bend6",    "st", -0.9f,  0.9f,    0.f,    0 },
 };
 
 class Feedback1Plugin : public Plugin {
@@ -51,6 +106,14 @@ protected:
         p.symbol = kParams[i].symbol;
         p.unit = kParams[i].unit;
         p.ranges = ParameterRanges(kParams[i].def, kParams[i].min, kParams[i].max);
+        if (i == kChord) { // shown as a menu
+            ParameterEnumerationValue* const names = new ParameterEnumerationValue[kChordCount + 1];
+            names[0] = ParameterEnumerationValue(0.f, "custom");
+            for (int c = 0; c < kChordCount; ++c) names[c + 1] = ParameterEnumerationValue(float(c + 1), kChords[c].name);
+            p.enumValues.values = names; // DPF deletes it
+            p.enumValues.count = kChordCount + 1;
+            p.enumValues.restrictedMode = true;
+        }
     }
 
     float getParameterValue(uint32_t i) const override { return values[i]; }
@@ -70,7 +133,7 @@ protected:
         case kScramble: if (v > 0.5f) engine.scramble(); break;
         case kBase:     p.base = v; break;
         case kTame:     p.tame = v; break;
-        default:        p.chord[i - kNote1] = v; break;
+        default:        updateChord(); break; // chord, detune, notes and bends
         }
     }
 
@@ -91,14 +154,24 @@ protected:
             if (midi[e].size != 3 || (midi[e].data[0] & 0xF0) != 0x90 || midi[e].data[2] == 0) continue;
             runUntil(std::min(midi[e].frame, frames));
             // a note transposes the chord, as in Feedback1.sc, until another note or a change of "base"
-            engine.params.base = midi[e].data[1] - engine.params.chord[0];
+            engine.params.base = float(midi[e].data[1] - note(0));
         }
         runUntil(frames);
     }
 
 private:
     feedback1::Engine engine;
-    float values[kCount];
+    float values[kCount] = {};
+
+    // without bend: from the chord menu or, if it is in custom, from the sliders
+    int note(int string) const {
+        const int chord = int(std::lround(values[kChord]));
+        return chord > 0 && chord <= kChordCount ? kChords[chord - 1].notes[string] : int(std::lround(values[kNote1 + 2 * string]));
+    }
+    void updateChord() {
+        for (int s = 0; s < feedback1::kStrings; ++s)
+            engine.params.chord[s] = note(s) + values[kBend1 + 2 * s] + values[kDetuneAmount] * kDetune[s];
+    }
 
     DISTRHO_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Feedback1Plugin)
 };

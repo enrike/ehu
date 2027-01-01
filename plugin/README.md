@@ -25,11 +25,15 @@ macOS blocks a downloaded one: `xattr -dr com.apple.quarantine ~/Library/Audio/P
 
 `gain in`, `feedback`, `amp`, `deltime`, `damp`, `mod`, `vol` and `notch` are those of the Feedback1 window.
 
-- `base` and `note 1`..`note 6`: the chord. `f.chord([0,7,12,15,19,24]+40)` is base 40 and those six notes. Decimals are allowed
+- `chord`: the guitar chords of `Chords.sc`. In `custom` the six `note` sliders are used instead
+- `note 1`..`note 6`: semitones above `base`. `f.chord([0,7,12,15,19,24]+40)` is base 40 and those six notes
+- `bend 1`..`bend 6`: detunes each string, as in the Chord window. They also work on the chords of the menu
+- `detune`: opens all the strings at once, each one by a different amount (always the same). It is added to the bends
+- `base`: MIDI note that transposes everything. The names in `chord` are right when it is 40 (E)
 - `tame`: holds the feedback down without killing it. It is an automatic gain inside the loop: the higher, the quieter
   the feedback. 0 is off. It is not in Feedback1.sc. `notch` also holds it down, but by making it jump to other pitches
 - `scramble`: shuffles the chord among the strings
-- MIDI notes transpose the chord so that `note 1` is the note played, until the next note or until `base` is moved
+- MIDI notes transpose the chord so that its first string plays that note (plus its bend), until the next note or until `base` is moved
 
 As in the original, it sounds without input. `gain in` is 0 by default: raise it to process the input.
 
