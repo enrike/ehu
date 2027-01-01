@@ -26,6 +26,8 @@ macOS blocks a downloaded one: `xattr -dr com.apple.quarantine ~/Library/Audio/P
 `gain in`, `feedback`, `amp`, `deltime`, `damp`, `mod`, `vol` and `notch` are those of the Feedback1 window.
 
 - `chord`: the guitar chords of `Chords.sc`. In `custom` the six `note` sliders are used instead
+- `string 1`..`string 6`: read only, the note that each string is playing (40 is E2). They follow the chord, `base`, MIDI
+  and `scramble`. The bends are not shown
 - `note 1`..`note 6`: semitones above `base`. `f.chord([0,7,12,15,19,24]+40)` is base 40 and those six notes
 - `bend 1`..`bend 6`: detunes each string, as in the Chord window. They also work on the chords of the menu
 - `detune`: opens all the strings at once, each one by a different amount (always the same). It is added to the bends
@@ -33,7 +35,7 @@ macOS blocks a downloaded one: `xattr -dr com.apple.quarantine ~/Library/Audio/P
 - `dry/wet`: 0 is only the input, as it arrives (`gain in` and `vol` do not change it), and 1 only the feedback system
 - `tame`: holds the feedback down without killing it. It is an automatic gain inside the loop: the higher, the quieter
   the feedback. 0 is off. It is not in Feedback1.sc. `notch` also holds it down, but by making it jump to other pitches
-- `scramble`: shuffles the chord among the strings
+- `scramble`: shuffles the chord among the strings each time it is pressed, on or off. The order is not saved
 - MIDI notes transpose the chord so that its first string plays that note (plus its bend), until the next note or until `base` is moved
 
 As in the original, it sounds without input. To use it only as an instrument, set `gain in` to 0 (here it is 1 by default,

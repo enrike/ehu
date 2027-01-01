@@ -54,7 +54,9 @@ static const float kDetune[feedback1::kStrings] = { -0.55f, 1.f, -0.2f, 0.4f, -1
 // Projects and automation use the position in this list: add new ones only at the end.
 enum {
     kGainIn, kFeedback, kAmp, kDelTime, kDamp, kMod, kVol, kMix, kTame, kNotch,
-    kChord, kBase, kDetuneAmount, kScramble,
+    kChord,
+    kString1,                              // one for each string, read only: the note it is playing
+    kBase = kString1 + feedback1::kStrings, kDetuneAmount, kScramble,
     kNote1,                               // one for each string
     kBend1 = kNote1 + feedback1::kStrings, // the same
     kCount = kBend1 + feedback1::kStrings
@@ -78,9 +80,15 @@ static const struct { const char *name, *symbol, *unit; float min, max, def; uin
     { "tame",     "tame",     "",   0.f,    1.f,     0.f,    0 },
     { "notch",    "notch",    "",   0.f,    1.f,     0.f,    kParameterIsBoolean },
     { "chord",    "chord",    "",   0.f,    kChordCount, 0.f, kParameterIsInteger }, // 0 is custom
+    { "string 1", "string1",  "",   0.f,    127.f,   40.f,   kParameterIsInteger | kParameterIsOutput },
+    { "string 2", "string2",  "",   0.f,    127.f,   47.f,   kParameterIsInteger | kParameterIsOutput },
+    { "string 3", "string3",  "",   0.f,    127.f,   52.f,   kParameterIsInteger | kParameterIsOutput },
+    { "string 4", "string4",  "",   0.f,    127.f,   55.f,   kParameterIsInteger | kParameterIsOutput },
+    { "string 5", "string5",  "",   0.f,    127.f,   59.f,   kParameterIsInteger | kParameterIsOutput },
+    { "string 6", "string6",  "",   0.f,    127.f,   64.f,   kParameterIsInteger | kParameterIsOutput },
     { "base",     "base",     "",   0.f,    100.f,   40.f,   0 },
     { "detune",   "detune",   "st", 0.f,    0.9f,    0.f,    0 },
-    { "scramble", "scramble", "",   0.f,    1.f,     0.f,    kParameterIsTrigger },
+    { "scramble", "scramble", "",   0.f,    1.f,     0.f,    kParameterIsBoolean },
     { "note 1",   "note1",    "st", -24.f,  48.f,    0.f,    kParameterIsInteger },
     { "note 2",   "note2",    "st", -24.f,  48.f,    7.f,    kParameterIsInteger },
     { "note 3",   "note3",    "st", -24.f,  48.f,    12.f,   kParameterIsInteger },
@@ -111,7 +119,8 @@ protected:
     uint32_t getVersion() const override { return d_version(1, 0, 0); }
 
     void initParameter(uint32_t i, Parameter& p) override {
-        p.hints = kParameterIsAutomatable | kParams[i].hints;
+        const bool isString = i >= kString1 && i < kBase;
+        p.hints = kParams[i].hints | (isString ? 0 : kParameterIsAutomatable);
         p.name = kParams[i].name;
         p.symbol = kParams[i].symbol;
         p.unit = kParams[i].unit;
@@ -125,6 +134,14 @@ protected:
             p.enumValues.count = kChordCount + 1;
             p.enumValues.restrictedMode = true;
         }
+        if (isString) { // shown as note names
+            static const char* const kNames[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+            ParameterEnumerationValue* const names = new ParameterEnumerationValue[128];
+            for (int n = 0; n < 128; ++n) names[n] = ParameterEnumerationValue(float(n), String(kNames[n % 12]) + String(n / 12 - 1));
+            p.enumValues.values = names;
+            p.enumValues.count = 128;
+            p.enumValues.restrictedMode = true;
+        }
     }
 
     void initPortGroup(uint32_t i, PortGroup& group) override {
@@ -133,9 +150,13 @@ protected:
         group.symbol = kGroups[i].symbol;
     }
 
-    float getParameterValue(uint32_t i) const override { return values[i]; }
+    float getParameterValue(uint32_t i) const override {
+        if (i >= kString1 && i < kBase) return std::round(std::min(engine.note(i - kString1), 127.f));
+        return values[i];
+    }
 
     void setParameterValue(uint32_t i, float v) override {
+        const float previous = values[i];
         values[i] = v;
         feedback1::Params& p = engine.params;
         switch (i) {
@@ -148,7 +169,7 @@ protected:
         case kVol:      p.vol = v; break;
         case kMix:      p.mix = v; break;
         case kNotch:    p.notch = v > 0.5f; break;
-        case kScramble: if (v > 0.5f) engine.scramble(); break;
+        case kScramble: if ((v > 0.5f) != (previous > 0.5f)) engine.scramble(); break; // on and off: not all the hosts release it
         case kBase:     p.base = v; break;
         case kTame:     p.tame = v; break;
         default:        updateChord(); break; // chord, detune, notes and bends

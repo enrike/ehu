@@ -294,6 +294,9 @@ public:
         pos = 0;
     }
 
+    // MIDI note that a string is playing
+    float note(int string) const { return std::max(params.base + params.chord[order[string]], 0.f); }
+
     // changes which string plays each note of the chord
     void scramble() {
         for (int i = kStrings - 1; i > 0; --i) std::swap(order[i], order[random() % uint32_t(i + 1)]);
@@ -396,8 +399,7 @@ private:
     // the loop bus already adds one block
     float loopDelay() const { return std::max(sr / std::min(std::max(params.deltime, 10.f), 500.f) - kBlock, 1.f); }
     float stringDelay(int s) const {
-        const float note = std::max(params.base + params.chord[order[s]], 0.f);
-        return 1.f / std::max(440.f * std::pow(2.f, (note - 69.f) / 12.f) * params.mod, kMinFreq);
+        return 1.f / std::max(440.f * std::pow(2.f, (note(s) - 69.f) / 12.f) * params.mod, kMinFreq);
     }
     // RLPFD is unstable above 0.4 * sr (this only matters at sample rates under 44100)
     float dampFreq(int ch) const { return std::min(damp.y * (ch ? 1.1f : 1.f), 0.35f * sr); }
