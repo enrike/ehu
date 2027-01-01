@@ -1,5 +1,5 @@
 // DSP of Feedback1.sc (the \feed synth plus its "notch" button) without SuperCollider.
-// It does not depend on any plugin framework: see Feedback1Plugin.cpp for that part.
+// It does not depend on any plugin framework: see FeedbackResonatorPlugin.cpp for that part.
 //
 // Original synthdef based on https://sccode.org/1-U by Nathaniel Virgo.
 // Each struct is a port of the UGen with the same name, from SuperCollider
@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <vector>
 
-namespace feedback1 {
+namespace feedbackresonator {
 
 // SuperCollider's control block. Controls are read once per block and interpolated inside it, and
 // the loop bus (InFeedback) arrives one block late. This does not depend on the host's buffer size.
@@ -442,4 +442,4 @@ private:
     }
 };
 
-} // namespace feedback1
+} // namespace feedbackresonator

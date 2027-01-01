@@ -1,4 +1,4 @@
-# Feedback1 LV2 / VST3
+# Feedback Resonator LV2 / VST3
 
 `Feedback1.sc` as an audio plugin, without SuperCollider. It has no window of its own: the host shows the sliders.
 
@@ -10,7 +10,7 @@ Needs CMake 3.15 or newer, a C++ compiler (gcc, clang / Xcode or Visual Studio) 
     cmake -S plugin -B build
     cmake --build build --config Release
 
-`Feedback1.lv2` and `Feedback1.vst3` appear in `build/bin`. Copy the whole folders to:
+`FeedbackResonator.lv2` and `FeedbackResonator.vst3` appear in `build/bin`. Copy the whole folders to:
 
 | | LV2 | VST3 |
 |---|---|---|
@@ -19,7 +19,7 @@ Needs CMake 3.15 or newer, a C++ compiler (gcc, clang / Xcode or Visual Studio) 
 | Windows | `%APPDATA%\LV2` | `C:\Program Files\Common Files\VST3` |
 
 GitHub also builds the three systems on each change (Actions > plugin > Artifacts). Those builds are not signed; if
-macOS blocks a downloaded one: `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Feedback1.vst3`
+macOS blocks a downloaded one: `xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/FeedbackResonator.vst3`
 
 ## Controls
 
@@ -51,6 +51,6 @@ in Feedback1.sc it is 0).
 
 ## Files
 
-- `Feedback1DSP.hpp`: the sound. Plain C++, one struct for each UGen
-- `Feedback1Plugin.cpp`: parameters and MIDI
+- `FeedbackResonatorDSP.hpp`: the sound. Plain C++, one struct for each UGen
+- `FeedbackResonatorPlugin.cpp`: parameters and MIDI
 - `DistrhoPluginInfo.h`: name and identifiers

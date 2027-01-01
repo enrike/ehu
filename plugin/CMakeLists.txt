@@ -7,7 +7,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET 10.15 CACHE STRING "")
 set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>") # no Visual C++ runtime to install
 
-project(Feedback1 VERSION 1.0.0 LANGUAGES C CXX)
+project(FeedbackResonator VERSION 1.0.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -16,5 +16,5 @@ include(FetchContent)
 FetchContent_Declare(dpf URL https://github.com/DISTRHO/DPF/archive/b2db699be0a10fb06690313ac5e097bfb4fe5d66.tar.gz)
 FetchContent_MakeAvailable(dpf)
 
-dpf_add_plugin(Feedback1 TARGETS lv2 vst3 FILES_DSP Feedback1Plugin.cpp)
-target_include_directories(Feedback1 PUBLIC .)
+dpf_add_plugin(FeedbackResonator TARGETS lv2 vst3 FILES_DSP FeedbackResonatorPlugin.cpp)
+target_include_directories(FeedbackResonator PUBLIC .)

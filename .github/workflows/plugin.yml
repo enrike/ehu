@@ -1,4 +1,4 @@
-# Builds the Feedback1 LV2/VST3 for Linux, macOS and Windows.
+# Builds the Feedback Resonator LV2/VST3 for Linux, macOS and Windows.
 # Download the result from the "Artifacts" section of each run.
 name: plugin
 on:
@@ -23,9 +23,9 @@ jobs:
       - run: cmake -S plugin -B build
       - run: cmake --build build --config Release --parallel
       # tar keeps the permissions and the structure of the bundles
-      - run: tar -czf Feedback1-${{ runner.os }}.tar.gz -C build/bin Feedback1.lv2 Feedback1.vst3
+      - run: tar -czf FeedbackResonator-${{ runner.os }}.tar.gz -C build/bin FeedbackResonator.lv2 FeedbackResonator.vst3
       - uses: actions/upload-artifact@v4
         with:
-          name: Feedback1-${{ runner.os }}
-          path: Feedback1-${{ runner.os }}.tar.gz
+          name: FeedbackResonator-${{ runner.os }}
+          path: FeedbackResonator-${{ runner.os }}.tar.gz
           if-no-files-found: error

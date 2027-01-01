@@ -1,13 +1,13 @@
-// Plugin side (parameters, MIDI, audio callback). The sound is made in Feedback1DSP.hpp.
+// Plugin side (parameters, MIDI, audio callback). The sound is made in FeedbackResonatorDSP.hpp.
 
 #include "DistrhoPlugin.hpp"
 #include "extra/ScopedDenormalDisable.hpp"
-#include "Feedback1DSP.hpp"
+#include "FeedbackResonatorDSP.hpp"
 
 START_NAMESPACE_DISTRHO
 
 // GuitarChords from Chords.sc, in semitones above "base". The names are right when base is 40 (E)
-static const struct { const char* name; int notes[feedback1::kStrings]; } kChords[] = {
+static const struct { const char* name; int notes[feedbackresonator::kStrings]; } kChords[] = {
     { "AM",   {  0,  5, 12, 17, 21, 24 } },
     { "Am",   {  0,  5, 12, 17, 20, 24 } },
     { "A7",   {  0,  5, 12, 15, 21, 24 } },
@@ -47,7 +47,7 @@ static const struct { const char* name; int notes[feedback1::kStrings]; } kChord
 constexpr int kChordCount = sizeof(kChords) / sizeof(kChords[0]);
 
 // How far "detune" takes each string, all different so that no two move together
-static const float kDetune[feedback1::kStrings] = { -0.55f, 1.f, -0.2f, 0.4f, -1.f, 0.7f };
+static const float kDetune[feedbackresonator::kStrings] = { -0.55f, 1.f, -0.2f, 0.4f, -1.f, 0.7f };
 
 // The first ones have the same names, ranges and defaults as the sliders in Feedback1.sc.
 // Only the default of "gain in" is different (0 there), so that the plugin processes its input from the start.
@@ -56,10 +56,10 @@ enum {
     kGainIn, kFeedback, kAmp, kDelTime, kDamp, kMod, kVol, kMix, kTame, kNotch,
     kChord,
     kString1,                              // one for each string, read only: the note it is playing
-    kBase = kString1 + feedback1::kStrings, kDetuneAmount, kScramble,
+    kBase = kString1 + feedbackresonator::kStrings, kDetuneAmount, kScramble,
     kNote1,                               // one for each string
-    kBend1 = kNote1 + feedback1::kStrings, // the same
-    kCount = kBend1 + feedback1::kStrings
+    kBend1 = kNote1 + feedbackresonator::kStrings, // the same
+    kCount = kBend1 + feedbackresonator::kStrings
 };
 
 // Hosts that know about groups show each one separately. Some sort them by symbol, hence the numbers
@@ -103,15 +103,15 @@ static const struct { const char *name, *symbol, *unit; float min, max, def; uin
     { "bend 6",   "bend6",    "st", -0.9f,  0.9f,    0.f,    0 },
 };
 
-class Feedback1Plugin : public Plugin {
+class FeedbackResonatorPlugin : public Plugin {
 public:
-    Feedback1Plugin() : Plugin(kCount, 0, 0) {
+    FeedbackResonatorPlugin() : Plugin(kCount, 0, 0) {
         for (uint32_t i = 0; i < kCount; ++i) setParameterValue(i, kParams[i].def);
         engine.init(float(getSampleRate()));
     }
 
 protected:
-    const char* getLabel() const override { return "Feedback1"; }
+    const char* getLabel() const override { return "FeedbackResonator"; }
     const char* getDescription() const override { return "Feedback system with six resonant strings, from the SuperCollider class Feedback1"; }
     const char* getMaker() const override { return "ixi-audio.net"; }
     const char* getHomePage() const override { return "https://github.com/enrike/ehu"; }
@@ -158,7 +158,7 @@ protected:
     void setParameterValue(uint32_t i, float v) override {
         const float previous = values[i];
         values[i] = v;
-        feedback1::Params& p = engine.params;
+        feedbackresonator::Params& p = engine.params;
         switch (i) {
         case kGainIn:   p.gainin = v; break;
         case kFeedback: p.feedback = v; break;
@@ -199,7 +199,7 @@ protected:
     }
 
 private:
-    feedback1::Engine engine;
+    feedbackresonator::Engine engine;
     float values[kCount] = {};
 
     // without bend: from the chord menu or, if it is in custom, from the sliders
@@ -208,13 +208,13 @@ private:
         return chord > 0 && chord <= kChordCount ? kChords[chord - 1].notes[string] : int(std::lround(values[kNote1 + string]));
     }
     void updateChord() {
-        for (int s = 0; s < feedback1::kStrings; ++s)
+        for (int s = 0; s < feedbackresonator::kStrings; ++s)
             engine.params.chord[s] = note(s) + values[kBend1 + s] + values[kDetuneAmount] * kDetune[s];
     }
 
-    DISTRHO_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Feedback1Plugin)
+    DISTRHO_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FeedbackResonatorPlugin)
 };
 
-Plugin* createPlugin() { return new Feedback1Plugin(); }
+Plugin* createPlugin() { return new FeedbackResonatorPlugin(); }
 
 END_NAMESPACE_DISTRHO
