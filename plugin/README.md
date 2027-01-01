@@ -35,7 +35,8 @@ macOS blocks a downloaded one: `xattr -dr com.apple.quarantine ~/Library/Audio/P
 - `scramble`: shuffles the chord among the strings
 - MIDI notes transpose the chord so that its first string plays that note (plus its bend), until the next note or until `base` is moved
 
-As in the original, it sounds without input. `gain in` is 0 by default: raise it to process the input.
+As in the original, it sounds without input. To use it only as an instrument, set `gain in` to 0 (here it is 1 by default,
+in Feedback1.sc it is 0).
 
 ## Differences with Feedback1.sc
 

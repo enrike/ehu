@@ -50,6 +50,7 @@ constexpr int kChordCount = sizeof(kChords) / sizeof(kChords[0]);
 static const float kDetune[feedback1::kStrings] = { -0.55f, 1.f, -0.2f, 0.4f, -1.f, 0.7f };
 
 // The first ones have the same names, ranges and defaults as the sliders in Feedback1.sc.
+// Only the default of "gain in" is different (0 there), so that the plugin processes its input from the start.
 // Projects and automation use the position in this list: add new ones only at the end.
 enum {
     kGainIn, kFeedback, kAmp, kDelTime, kDamp, kMod, kVol, kTame, kNotch, kScramble, kBase, kChord, kDetuneAmount,
@@ -58,7 +59,7 @@ enum {
 };
 
 static const struct { const char *name, *symbol, *unit; float min, max, def; uint32_t hints; } kParams[kCount] = {
-    { "gain in",  "gainin",   "",   0.f,    4.f,     0.f,    0 },
+    { "gain in",  "gainin",   "",   0.f,    4.f,     1.f,    0 },
     { "feedback", "feedback", "",   0.f,    0.5f,    0.02f,  0 },
     { "amp",      "amp",      "",   0.f,    1.f,     0.6f,   0 },
     { "deltime",  "deltime",  "Hz", 10.f,   500.f,   75.f,   0 },

@@ -21,7 +21,7 @@ constexpr int kBlock = 64;
 constexpr int kStrings = 6;
 
 struct Params {
-    float gainin = 0.f, feedback = 0.02f, amp = 0.6f, deltime = 75.f, damp = 1360.f, mod = 1.f, vol = 0.9f;
+    float gainin = 1.f, feedback = 0.02f, amp = 0.6f, deltime = 75.f, damp = 1360.f, mod = 1.f, vol = 0.9f;
     bool notch = false;
     float tame = 0.f;                                   // 0 is off, 1 is the lowest ceiling
     float base = 40.f;                                  // MIDI note
