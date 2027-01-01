@@ -30,6 +30,7 @@ macOS blocks a downloaded one: `xattr -dr com.apple.quarantine ~/Library/Audio/P
 - `bend 1`..`bend 6`: detunes each string, as in the Chord window. They also work on the chords of the menu
 - `detune`: opens all the strings at once, each one by a different amount (always the same). It is added to the bends
 - `base`: MIDI note that transposes everything. The names in `chord` are right when it is 40 (E)
+- `dry/wet`: 0 is only the input, as it arrives (`gain in` and `vol` do not change it), and 1 only the feedback system
 - `tame`: holds the feedback down without killing it. It is an automatic gain inside the loop: the higher, the quieter
   the feedback. 0 is off. It is not in Feedback1.sc. `notch` also holds it down, but by making it jump to other pitches
 - `scramble`: shuffles the chord among the strings

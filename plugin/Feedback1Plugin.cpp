@@ -53,9 +53,17 @@ static const float kDetune[feedback1::kStrings] = { -0.55f, 1.f, -0.2f, 0.4f, -1
 // Only the default of "gain in" is different (0 there), so that the plugin processes its input from the start.
 // Projects and automation use the position in this list: add new ones only at the end.
 enum {
-    kGainIn, kFeedback, kAmp, kDelTime, kDamp, kMod, kVol, kTame, kNotch, kScramble, kBase, kChord, kDetuneAmount,
-    kNote1, kBend1, // and so on, a note and a bend for each string
-    kCount = kNote1 + 2 * feedback1::kStrings
+    kGainIn, kFeedback, kAmp, kDelTime, kDamp, kMod, kVol, kMix, kTame, kNotch,
+    kChord, kBase, kDetuneAmount, kScramble,
+    kNote1,                               // one for each string
+    kBend1 = kNote1 + feedback1::kStrings, // the same
+    kCount = kBend1 + feedback1::kStrings
+};
+
+// Hosts that know about groups show each one separately. Some sort them by symbol, hence the numbers
+enum { kGroupFeedback, kGroupChord, kGroupNotes, kGroupBends };
+static const struct { const char *name, *symbol; } kGroups[] = {
+    { "Feedback", "group1_feedback" }, { "Chord", "group2_chord" }, { "Notes", "group3_notes" }, { "Bends", "group4_bends" },
 };
 
 static const struct { const char *name, *symbol, *unit; float min, max, def; uint32_t hints; } kParams[kCount] = {
@@ -66,23 +74,24 @@ static const struct { const char *name, *symbol, *unit; float min, max, def; uin
     { "damp",     "damp",     "Hz", 200.f,  10000.f, 1360.f, 0 },
     { "mod",      "mod",      "",   0.85f,  1.15f,   1.f,    0 },
     { "vol",      "vol",      "",   0.f,    2.f,     0.9f,   0 },
+    { "dry/wet",  "mix",      "",   0.f,    1.f,     1.f,    0 },
     { "tame",     "tame",     "",   0.f,    1.f,     0.f,    0 },
     { "notch",    "notch",    "",   0.f,    1.f,     0.f,    kParameterIsBoolean },
-    { "scramble", "scramble", "",   0.f,    1.f,     0.f,    kParameterIsTrigger },
-    { "base",     "base",     "",   0.f,    100.f,   40.f,   0 },
     { "chord",    "chord",    "",   0.f,    kChordCount, 0.f, kParameterIsInteger }, // 0 is custom
+    { "base",     "base",     "",   0.f,    100.f,   40.f,   0 },
     { "detune",   "detune",   "st", 0.f,    0.9f,    0.f,    0 },
+    { "scramble", "scramble", "",   0.f,    1.f,     0.f,    kParameterIsTrigger },
     { "note 1",   "note1",    "st", -24.f,  48.f,    0.f,    kParameterIsInteger },
-    { "bend 1",   "bend1",    "st", -0.9f,  0.9f,    0.f,    0 },
     { "note 2",   "note2",    "st", -24.f,  48.f,    7.f,    kParameterIsInteger },
-    { "bend 2",   "bend2",    "st", -0.9f,  0.9f,    0.f,    0 },
     { "note 3",   "note3",    "st", -24.f,  48.f,    12.f,   kParameterIsInteger },
-    { "bend 3",   "bend3",    "st", -0.9f,  0.9f,    0.f,    0 },
     { "note 4",   "note4",    "st", -24.f,  48.f,    15.f,   kParameterIsInteger },
-    { "bend 4",   "bend4",    "st", -0.9f,  0.9f,    0.f,    0 },
     { "note 5",   "note5",    "st", -24.f,  48.f,    19.f,   kParameterIsInteger },
-    { "bend 5",   "bend5",    "st", -0.9f,  0.9f,    0.f,    0 },
     { "note 6",   "note6",    "st", -24.f,  48.f,    24.f,   kParameterIsInteger },
+    { "bend 1",   "bend1",    "st", -0.9f,  0.9f,    0.f,    0 },
+    { "bend 2",   "bend2",    "st", -0.9f,  0.9f,    0.f,    0 },
+    { "bend 3",   "bend3",    "st", -0.9f,  0.9f,    0.f,    0 },
+    { "bend 4",   "bend4",    "st", -0.9f,  0.9f,    0.f,    0 },
+    { "bend 5",   "bend5",    "st", -0.9f,  0.9f,    0.f,    0 },
     { "bend 6",   "bend6",    "st", -0.9f,  0.9f,    0.f,    0 },
 };
 
@@ -107,6 +116,7 @@ protected:
         p.symbol = kParams[i].symbol;
         p.unit = kParams[i].unit;
         p.ranges = ParameterRanges(kParams[i].def, kParams[i].min, kParams[i].max);
+        p.groupId = i < kChord ? kGroupFeedback : i < kNote1 ? kGroupChord : i < kBend1 ? kGroupNotes : kGroupBends;
         if (i == kChord) { // shown as a menu
             ParameterEnumerationValue* const names = new ParameterEnumerationValue[kChordCount + 1];
             names[0] = ParameterEnumerationValue(0.f, "custom");
@@ -115,6 +125,12 @@ protected:
             p.enumValues.count = kChordCount + 1;
             p.enumValues.restrictedMode = true;
         }
+    }
+
+    void initPortGroup(uint32_t i, PortGroup& group) override {
+        if (i > kGroupBends) return Plugin::initPortGroup(i, group); // the audio ports
+        group.name = kGroups[i].name;
+        group.symbol = kGroups[i].symbol;
     }
 
     float getParameterValue(uint32_t i) const override { return values[i]; }
@@ -130,6 +146,7 @@ protected:
         case kDamp:     p.damp = v; break;
         case kMod:      p.mod = v; break;
         case kVol:      p.vol = v; break;
+        case kMix:      p.mix = v; break;
         case kNotch:    p.notch = v > 0.5f; break;
         case kScramble: if (v > 0.5f) engine.scramble(); break;
         case kBase:     p.base = v; break;
@@ -167,11 +184,11 @@ private:
     // without bend: from the chord menu or, if it is in custom, from the sliders
     int note(int string) const {
         const int chord = int(std::lround(values[kChord]));
-        return chord > 0 && chord <= kChordCount ? kChords[chord - 1].notes[string] : int(std::lround(values[kNote1 + 2 * string]));
+        return chord > 0 && chord <= kChordCount ? kChords[chord - 1].notes[string] : int(std::lround(values[kNote1 + string]));
     }
     void updateChord() {
         for (int s = 0; s < feedback1::kStrings; ++s)
-            engine.params.chord[s] = note(s) + values[kBend1 + 2 * s] + values[kDetuneAmount] * kDetune[s];
+            engine.params.chord[s] = note(s) + values[kBend1 + s] + values[kDetuneAmount] * kDetune[s];
     }
 
     DISTRHO_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(Feedback1Plugin)

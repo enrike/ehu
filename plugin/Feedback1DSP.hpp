@@ -22,6 +22,7 @@ constexpr int kStrings = 6;
 
 struct Params {
     float gainin = 1.f, feedback = 0.02f, amp = 0.6f, deltime = 75.f, damp = 1360.f, mod = 1.f, vol = 0.9f;
+    float mix = 1.f;                                    // 0 is only the input, 1 only the feedback system
     bool notch = false;
     float tame = 0.f;                                   // 0 is off, 1 is the lowest ceiling
     float base = 40.f;                                  // MIDI note
@@ -258,6 +259,7 @@ public:
         // Here they are fixed so that a project always sounds the same.
         static const float revTimes[kReverb] = { 0.0297f, 0.0611f, 0.0943f, 0.1373f, 0.1801f };
 
+        dryWet.reset(params.mix);
         gainin.reset(params.gainin);
         feedback.reset(params.feedback);
         amp.init(sr, 0.05f, params.amp);
@@ -301,14 +303,15 @@ public:
         for (uint32_t i = 0; i < frames; ++i) {
             if (pos == 0) control();
 
-            const float fb = feedback.next(), gain = gainin.next(), a = amp.next(), v = vol.next(), time = delayTime.next();
-            float sTime[kStrings], sFb[kStrings], x[2];
+            const float fb = feedback.next(), gain = gainin.next(), a = amp.next(), v = vol.next(), wet = dryWet.next(), time = delayTime.next();
+            float sTime[kStrings], sFb[kStrings], x[2], dry[2];
             for (int s = 0; s < kStrings; ++s) { sTime[s] = stringTime[s].next(); sFb[s] = stringFb[s].next(); }
 
             for (int ch = 0; ch < 2; ++ch) {
                 Channel& c = chan[ch];
+                dry[ch] = std::isfinite(in[ch][i]) ? in[ch][i] : 0.f;
                 const float noise = 0.001f * (float(random()) / 2147483648.f - 1.f);
-                float sig = (c.loop[pos] + noise) * fb + (std::isfinite(in[ch][i]) ? in[ch][i] * gain : 0.f);
+                float sig = (c.loop[pos] + noise) * fb + dry[ch] * gain;
 
                 // delay due to distance from amp
                 c.delay.write(sig);
@@ -337,7 +340,7 @@ public:
                     sig = y - revFb[r] * w;
                 }
                 x[ch] = sig;
-                out[ch][i] = c.limiter.next(sig * v);
+                out[ch][i] = c.limiter.next(sig * v) * wet + dry[ch] * (1.f - wet);
             }
 
             if (notchOn) { // it is inside the loop, the output is taken before it
@@ -378,7 +381,7 @@ private:
 
     float sr = 48000.f;
     int pos = 0;
-    Ramp gainin, feedback, delayTime, stringTime[kStrings], stringFb[kStrings], notchMix, ceiling;
+    Ramp dryWet, gainin, feedback, delayTime, stringTime[kStrings], stringFb[kStrings], notchMix, ceiling;
     Lag amp, vol, damp, notchFreq;
     float revTime[kReverb], revFb[kReverb];
     int order[kStrings] = { 0, 1, 2, 3, 4, 5 };
@@ -404,6 +407,7 @@ private:
 
     // once per block
     void control() {
+        dryWet.target(params.mix);
         gainin.target(params.gainin);
         feedback.target(params.feedback);
         amp.target(params.amp);
