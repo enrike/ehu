@@ -8,7 +8,7 @@ START_NAMESPACE_DISTRHO
 
 // Same names, ranges and defaults as the sliders in Feedback1.sc.
 // Projects and automation use the position in this list: add new ones only at the end.
-enum { kGainIn, kFeedback, kAmp, kDelTime, kDamp, kMod, kVol, kNotch, kScramble, kBase, kNote1, kCount = kNote1 + feedback1::kStrings };
+enum { kGainIn, kFeedback, kAmp, kDelTime, kDamp, kMod, kVol, kNotch, kScramble, kBase, kNote1, kTame = kNote1 + feedback1::kStrings, kCount };
 
 static const struct { const char *name, *symbol, *unit; float min, max, def; uint32_t hints; } kParams[kCount] = {
     { "gain in",  "gainin",   "",   0.f,    4.f,     0.f,    0 },
@@ -27,6 +27,7 @@ static const struct { const char *name, *symbol, *unit; float min, max, def; uin
     { "note 4",   "note4",    "st", -24.f,  48.f,    15.f,   0 },
     { "note 5",   "note5",    "st", -24.f,  48.f,    19.f,   0 },
     { "note 6",   "note6",    "st", -24.f,  48.f,    24.f,   0 },
+    { "tame",     "tame",     "",   0.f,    1.f,     0.f,    0 },
 };
 
 class Feedback1Plugin : public Plugin {
@@ -68,6 +69,7 @@ protected:
         case kNotch:    p.notch = v > 0.5f; break;
         case kScramble: if (v > 0.5f) engine.scramble(); break;
         case kBase:     p.base = v; break;
+        case kTame:     p.tame = v; break;
         default:        p.chord[i - kNote1] = v; break;
         }
     }

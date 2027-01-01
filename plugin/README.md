@@ -26,6 +26,8 @@ macOS blocks a downloaded one: `xattr -dr com.apple.quarantine ~/Library/Audio/P
 `gain in`, `feedback`, `amp`, `deltime`, `damp`, `mod`, `vol` and `notch` are those of the Feedback1 window.
 
 - `base` and `note 1`..`note 6`: the chord. `f.chord([0,7,12,15,19,24]+40)` is base 40 and those six notes. Decimals are allowed
+- `tame`: holds the feedback down without killing it. It is an automatic gain inside the loop: the higher, the quieter
+  the feedback. 0 is off. It is not in Feedback1.sc. `notch` also holds it down, but by making it jump to other pitches
 - `scramble`: shuffles the chord among the strings
 - MIDI notes transpose the chord so that `note 1` is the note played, until the next note or until `base` is moved
 

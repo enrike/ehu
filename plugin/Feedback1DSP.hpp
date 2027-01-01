@@ -23,6 +23,7 @@ constexpr int kStrings = 6;
 struct Params {
     float gainin = 0.f, feedback = 0.02f, amp = 0.6f, deltime = 75.f, damp = 1360.f, mod = 1.f, vol = 0.9f;
     bool notch = false;
+    float tame = 0.f;                                   // 0 is off, 1 is the lowest ceiling
     float base = 40.f;                                  // MIDI note
     float chord[kStrings] = { 0, 7, 12, 15, 19, 24 };   // semitones above base
 };
@@ -286,6 +287,8 @@ public:
         notchFreq.init(sr, 0.1f, pitch.freq);
         notchMix.reset(0.f);
         notchOn = false;
+        ceiling.reset(tameCeiling());
+        loopPower = 0.f;
         pos = 0;
     }
 
@@ -344,6 +347,17 @@ public:
                 const float mix = notchMix.next();
                 for (int ch = 0; ch < 2; ++ch) x[ch] += (wet[ch] - x[ch]) * mix;
             }
+
+            // tame (not in Feedback1.sc): automatic gain that keeps the loop under a ceiling, so that the
+            // feedback stays alive but quieter. Fast to go down (20 ms) and slow to come back (300 ms)
+            const float limit = ceiling.next(), power = (x[0] * x[0] + x[1] * x[1]) * 0.5f;
+            loopPower += (power - loopPower) / ((power > loopPower ? 0.02f : 0.3f) * sr);
+            if (params.tame > 0.f && loopPower > limit * limit) {
+                const float gain = limit / std::sqrt(loopPower);
+                x[0] *= gain;
+                x[1] *= gain;
+            }
+
             chan[0].loop[pos] = x[0];
             chan[1].loop[pos] = x[1];
             pos = (pos + 1) % kBlock;
@@ -364,11 +378,12 @@ private:
 
     float sr = 48000.f;
     int pos = 0;
-    Ramp gainin, feedback, delayTime, stringTime[kStrings], stringFb[kStrings], notchMix;
+    Ramp gainin, feedback, delayTime, stringTime[kStrings], stringFb[kStrings], notchMix, ceiling;
     Lag amp, vol, damp, notchFreq;
     float revTime[kReverb], revFb[kReverb];
     int order[kStrings] = { 0, 1, 2, 3, 4, 5 };
     bool notchOn = false;
+    float loopPower = 0.f;
     Pitch pitch;
     PeakEQ eq;
     uint32_t seed = 22222;
@@ -384,6 +399,9 @@ private:
     // RLPFD is unstable above 0.4 * sr (this only matters at sample rates under 44100)
     float dampFreq(int ch) const { return std::min(damp.y * (ch ? 1.1f : 1.f), 0.35f * sr); }
 
+    // RMS level of the loop: from +6 dB (never reached) to -54 dB
+    float tameCeiling() const { return 2.f * std::pow(10.f, -3.f * params.tame); }
+
     // once per block
     void control() {
         gainin.target(params.gainin);
@@ -392,6 +410,7 @@ private:
         vol.target(params.vol);
         damp.target(params.damp);
         delayTime.target(loopDelay());
+        ceiling.target(tameCeiling());
         for (int s = 0; s < kStrings; ++s) {
             const float time = stringDelay(s);
             stringTime[s].target(std::max(time * sr, 2.f));
